@@ -21,7 +21,6 @@ namespace EasyFramework.Profiler
         private ProfilerSettings _settings;
         private bool _profilerEnabled;
         private bool _errorGUIEnabled;
-        private bool _multipleCameraEnabled;
         private bool _blockUIInputEnabled;
 
         private ProfilerSettings Settings => _settings != null ? _settings : _settings = ProfilerSettings.Instance;
@@ -33,16 +32,6 @@ namespace EasyFramework.Profiler
             {
                 Settings.profilerGUIBehaviour = value;
                 SetProfilerEnabled(value);
-            }
-        }
-
-        public bool MultipleCameraDebugBehaviour
-        {
-            get => Settings.multipleCameraDebugBehaviour;
-            set
-            {
-                Settings.multipleCameraDebugBehaviour = value;
-                SetMultipleCameraEnabled(value);
             }
         }
 
@@ -73,7 +62,6 @@ namespace EasyFramework.Profiler
             _settings = ProfilerSettings.Instance;
             _profilerEnabled = !_settings.profilerGUIBehaviour;
             _errorGUIEnabled = !_settings.errorGUIBehaviour;
-            _multipleCameraEnabled = !_settings.multipleCameraDebugBehaviour;
             _blockUIInputEnabled = _settings.blockUIInput;
             ApplySettings();
             Application.logMessageReceivedThreaded += Application_logMessageReceivedThreaded;
@@ -96,9 +84,6 @@ namespace EasyFramework.Profiler
             if (_profilerEnabled != Settings.profilerGUIBehaviour ||
                 (Settings.profilerGUIBehaviour && GetComponent<ProfilerGUIBehaviour>() == null))
                 SetProfilerEnabled(Settings.profilerGUIBehaviour);
-            if (_multipleCameraEnabled != Settings.multipleCameraDebugBehaviour ||
-                (Settings.multipleCameraDebugBehaviour && GetComponent<MultipleCameraDebugBehaviour>() == null))
-                SetMultipleCameraEnabled(Settings.multipleCameraDebugBehaviour);
             if (_errorGUIEnabled != Settings.errorGUIBehaviour)
                 SetErrorGUIEnabled(Settings.errorGUIBehaviour);
             if (_blockUIInputEnabled != Settings.blockUIInput)
@@ -113,13 +98,6 @@ namespace EasyFramework.Profiler
             _profilerEnabled = enabled;
             if (enabled) gameObject.AddComponentEx<ProfilerGUIBehaviour>();
             else gameObject.RemoveComponentEx<ProfilerGUIBehaviour>();
-        }
-
-        private void SetMultipleCameraEnabled(bool enabled)
-        {
-            _multipleCameraEnabled = enabled;
-            if (enabled) gameObject.AddComponentEx<MultipleCameraDebugBehaviour>();
-            else gameObject.RemoveComponentEx<MultipleCameraDebugBehaviour>();
         }
 
         private void SetErrorGUIEnabled(bool enabled)

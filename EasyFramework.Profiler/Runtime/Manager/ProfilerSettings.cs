@@ -29,8 +29,5 @@ namespace EasyFramework.Profiler
         public Color recorderBgColor = new Color(0, 0, 0, 0.8f);
         public Color recorderFontColor = Color.white;
         public int recorderFontSize = 30;
-        
-        [Header("多镜头检测")]
-        public bool multipleCameraDebugBehaviour;
     }
 }

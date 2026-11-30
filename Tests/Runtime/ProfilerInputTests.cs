@@ -23,7 +23,7 @@ namespace EasyFramework.Tests
         private GameObject _cachedRaycastTarget;
         private Button _button;
         private ProfilerSettings _settings;
-        private bool _autoInitialize, _profilerSetting, _errorSetting, _multipleCameraSetting;
+        private bool _autoInitialize, _profilerSetting, _errorSetting;
         private bool _oldStateCaptured, _createdManager;
         private int _clicks;
         private bool _wasEnabled, _blockUIInput;
@@ -35,7 +35,6 @@ namespace EasyFramework.Tests
             _autoInitialize = _settings.autoInitialize;
             _profilerSetting = _settings.profilerGUIBehaviour;
             _errorSetting = _settings.errorGUIBehaviour;
-            _multipleCameraSetting = _settings.multipleCameraDebugBehaviour;
             _blockUIInput = _settings.blockUIInput;
             _oldStateCaptured = true;
 
@@ -45,7 +44,6 @@ namespace EasyFramework.Tests
             {
                 _settings.profilerGUIBehaviour = false;
                 _settings.errorGUIBehaviour = false;
-                _settings.multipleCameraDebugBehaviour = false;
             }
             _settings.blockUIInput = true;
             _manager = ProfilerManager.CreateInstance();
@@ -114,7 +112,6 @@ namespace EasyFramework.Tests
                 {
                     _settings.profilerGUIBehaviour = _profilerSetting;
                     _settings.errorGUIBehaviour = _errorSetting;
-                    _settings.multipleCameraDebugBehaviour = _multipleCameraSetting;
                 }
                 _oldStateCaptured = false;
             }

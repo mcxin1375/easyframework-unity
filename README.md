@@ -42,7 +42,7 @@ EasyFramework/Tools/PlayerBuilder - Execute
 - **Controller**：用进入、退出、激活和帧分发组织业务流程，支持组件与参数传递。
 - **Window**：按类型管理窗口，支持分层、同步或异步打开、带参和生命周期回调；可结合 Roslyn 生成器辅助 UI 绑定。
 - **常用模块**：事件、FSM、场景、输入、音频、对象池、Sprite 与 Shader。
-- **Profiler**：独立程序集，提供性能与错误面板、多摄像机检查和 Shader 错误通知。
+- **Profiler**：独立程序集，提供性能与错误面板和 Shader 错误通知。
 - **HybridCLR**：提供可选集成与构建入口，完整热更新流程需要项目配置和验证。
 
 ## 快速开始

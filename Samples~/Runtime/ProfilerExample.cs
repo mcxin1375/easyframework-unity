@@ -21,12 +21,11 @@ namespace EasyFramework.Samples.Modules
         }
 
         // 修改全局模块开关；停止接收错误不会清空已有错误面板。
-        public static void Configure(bool performance, bool captureErrors, bool cameraDebug, bool blockUiInput)
+        public static void Configure(bool performance, bool captureErrors, bool blockUiInput)
         {
             _profiler = ProfilerManager.Instance;
             _profiler.ProfilerGUIBehaviour = performance;
             _profiler.ErrorGUIBehaviour = captureErrors;
-            _profiler.MultipleCameraDebugBehaviour = cameraDebug;
             _profiler.BlockUIInput = blockUiInput;
         }
 

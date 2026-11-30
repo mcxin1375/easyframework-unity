@@ -17,7 +17,7 @@ namespace EasyFramework.Tests
     {
         private static readonly Type HostType = typeof(ProfilerManager);
         private ProfilerSettings _settings;
-        private bool _autoInitialize, _profilerGUI, _errorGUI, _multipleCamera;
+        private bool _autoInitialize, _profilerGUI, _errorGUI;
         private IDebugger _debugger;
         private QuietDebugger _quietDebugger;
 
@@ -29,11 +29,9 @@ namespace EasyFramework.Tests
             _autoInitialize = _settings.autoInitialize;
             _profilerGUI = _settings.profilerGUIBehaviour;
             _errorGUI = _settings.errorGUIBehaviour;
-            _multipleCamera = _settings.multipleCameraDebugBehaviour;
             _settings.autoInitialize = false;
             _settings.profilerGUIBehaviour = false;
             _settings.errorGUIBehaviour = true;
-            _settings.multipleCameraDebugBehaviour = false;
             _debugger = FDebug.Debugger;
             FDebug.Debugger = _quietDebugger = new QuietDebugger();
         }
@@ -45,7 +43,6 @@ namespace EasyFramework.Tests
             _settings.autoInitialize = _autoInitialize;
             _settings.profilerGUIBehaviour = _profilerGUI;
             _settings.errorGUIBehaviour = _errorGUI;
-            _settings.multipleCameraDebugBehaviour = _multipleCamera;
             FDebug.Debugger = _debugger;
         }
 
@@ -90,42 +87,33 @@ namespace EasyFramework.Tests
             var manager = ProfilerManager.CreateInstance();
             Assert.That(manager.GetComponent<ProfilerGUIBehaviour>(), Is.Null);
             Assert.That(manager.GetComponent<ErrorGUIBehaviour>(), Is.Not.Null);
-            Assert.That(manager.GetComponent<MultipleCameraDebugBehaviour>(), Is.Null);
 
             _settings.profilerGUIBehaviour = true;
             _settings.errorGUIBehaviour = false;
-            _settings.multipleCameraDebugBehaviour = true;
             yield return null;
 
             Assert.That(manager.GetComponent<ProfilerGUIBehaviour>(), Is.Not.Null);
             Assert.That(manager.GetComponent<ErrorGUIBehaviour>(), Is.Not.Null, "Disabling error capture must retain existing logs and panel.");
-            Assert.That(manager.GetComponent<MultipleCameraDebugBehaviour>(), Is.Not.Null);
 
             _settings.profilerGUIBehaviour = false;
             _settings.errorGUIBehaviour = true;
-            _settings.multipleCameraDebugBehaviour = false;
             yield return null;
 
             Assert.That(manager.GetComponent<ProfilerGUIBehaviour>(), Is.Null);
             Assert.That(manager.GetComponent<ErrorGUIBehaviour>(), Is.Not.Null);
-            Assert.That(manager.GetComponent<MultipleCameraDebugBehaviour>(), Is.Null);
         }
 
         [UnityTest]
-        public IEnumerator SameFrameOffThenOn_RecreatesModulesAfterDeferredDestroy()
+        public IEnumerator SameFrameOffThenOn_RecreatesProfilerAfterDeferredDestroy()
         {
             var manager = ProfilerManager.CreateInstance();
             manager.ProfilerGUIBehaviour = true;
-            manager.MultipleCameraDebugBehaviour = true;
             manager.ProfilerGUIBehaviour = false;
-            manager.MultipleCameraDebugBehaviour = false;
             manager.ProfilerGUIBehaviour = true;
-            manager.MultipleCameraDebugBehaviour = true;
             yield return null;
             yield return null;
 
             Assert.That(manager.GetComponents<ProfilerGUIBehaviour>().Length, Is.EqualTo(1));
-            Assert.That(manager.GetComponents<MultipleCameraDebugBehaviour>().Length, Is.EqualTo(1));
         }
 
         [Test]
