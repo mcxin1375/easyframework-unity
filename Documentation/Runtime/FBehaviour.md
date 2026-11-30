@@ -21,6 +21,10 @@ public sealed class GameTick : IFrameworkTick
 
 宿主不会逐订阅者捕获异常，模块自行决定回调的异常隔离范围。ControllerManager 在逐实例范围记录帧资格求值及 Update / LateUpdate 回调异常，WindowManager 在窗口帧入口统一记录异常；具体范围见 [ControllerManager](ControllerManager.md)。不要将这些模块和 ETask / Ticker 的异常隔离等同于宿主全部订阅者的隔离。
 
+## 编辑器调试
+
+Project Settings > EasyFramework > . Debug 和 FBehaviour Inspector 只显示已创建的 ControllerManager、SceneLoader 和 SpriteLoader 的信息，不会为绘制面板创建这些模块或 FBehaviour。编辑模式下打开面板不会在场景中创建宿主；进入运行模式并由业务初始化对应模块后，面板显示其当前数据。
+
 ## 销毁
 
 宿主销毁时通知当前活动列表中的 IFrameworkTick.OnDestroy。移除订阅不会调用该回调，业务需要自行清理移除对象。

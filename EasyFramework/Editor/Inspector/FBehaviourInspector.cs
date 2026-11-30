@@ -27,22 +27,25 @@ namespace EasyFramework.Editor
             // }
 
             EditorGUILayout.HelpBox("ControllerManager", MessageType.Info);
-            foreach (var controller in ControllerManager.Instance.EnterList)
+            if (ControllerManager.HasInstance())
             {
-                EditorGUILayout.LabelField($"{controller.GetType().Name}", $"IsActive: {controller.IsActive}");
+                foreach (var controller in ControllerManager.Instance.EnterList)
+                    EditorGUILayout.LabelField($"{controller.GetType().Name}", $"IsActive: {controller.IsActive}");
             }
 
             EditorGUILayout.HelpBox("SceneLoader", MessageType.Info);
-            foreach (var value in SceneLoader.Instance.SceneDict.Values)
+            if (SceneLoader.HasInstance())
             {
-                EditorGUILayout.LabelField($"{value.SceneName}",
-                    $"State: {value.State}, IsActive: {value.IsActive}, Alive: {value.Alive}");
+                foreach (var value in SceneLoader.Instance.SceneDict.Values)
+                    EditorGUILayout.LabelField($"{value.SceneName}",
+                        $"State: {value.State}, IsActive: {value.IsActive}, Alive: {value.Alive}");
             }
 
             EditorGUILayout.HelpBox("SpriteLoader", MessageType.Info);
-            foreach (var value in SpriteLoader.Instance.AtlasDict.Values)
+            if (SpriteLoader.HasInstance())
             {
-                EditorGUILayout.LabelField($"{value.AtlasName}", $"Alive: {value.Alive}");
+                foreach (var value in SpriteLoader.Instance.AtlasDict.Values)
+                    EditorGUILayout.LabelField($"{value.AtlasName}", $"Alive: {value.Alive}");
             }
         }
     }
