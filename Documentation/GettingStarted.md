@@ -23,6 +23,18 @@ https://github.com/mcxin1375/easyframework-unity.git
 
 在 `Package Manager > Easy Framework > Samples` 导入唯一的 **EasyFramework Samples** 条目，源码位于 [Samples~](../Samples~)。Unity 将其复制到 `Assets/Samples/<框架显示名>/<框架版本>/EasyFramework Samples`。所有简短示例类直接放在 `Runtime` 和 `Editor` 两个目录，必要前提、调用和释放方式写在代码注释中，没有独立说明 Markdown 或运行场景。导入本身不会自动执行业务；资源、URL 和构建配置由接入工程提供。源码索引见 [示例](Examples.md)。
 
+需要配套工具时，选择 Unity 菜单 `Install > Tools`，将包内 `Tool~` 复制到项目根目录的 `EasyFramework.Tools`，与 `Assets` 同级。当前包含 Windows x64 的 `EasyFramework.Excel/EasyFramework.Excel.exe` 和默认 `Settings` 表格。目标目录已存在时会先确认；继续安装会覆盖同名文件（即使文件大小和修改时间相同），并删除工具包中不存在的文件和目录。取消安装会保留现有目录。
+
+`EasyFramework.Excel.exe` 是依赖框架的单文件程序。运行前请安装 Windows x64 版 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)；已安装对应版本的 .NET SDK 也可以。可通过 `dotnet --list-runtimes` 确认存在 `Microsoft.NETCore.App 10.x`。
+
+Excel 工具支持指定输入表格、代码输出和数据输出目录：
+
+```text
+EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe <excel-dir> <code-dir> <data-dir> [--output-type json|binary]
+```
+
+导出会清空指定的代码和数据输出目录，再写入生成结果；请为生成文件单独准备目录。
+
 ## 2. 资源目录与请求
 
 在 Project Settings > EasyFramework Tools > AssetBundleBuilder 配置 Build Directories，默认 Assets/Res_DLC。将 Cube.prefab 保存到该目录，再由业务显式调用示例中的 `await ResourceExample.RunAsync("Cube", parent)`。

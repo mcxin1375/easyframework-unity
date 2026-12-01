@@ -63,6 +63,8 @@ HybridCLR 功能按需启用，但其程序集引用目前仍是包的编译前�
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
+通过 Unity 菜单 `Install > Tools` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；当前提供 Windows x64 的 Excel 配置导出工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
+
 ### 2. 初始化并进入业务
 
 先在 `Project Settings > EasyFramework Tools > AssetBundleBuilder` 配置资源目录，默认目录为 `Assets/Res_DLC`。准备一个根节点为 `RectTransform` 的 `HelloWindow.prefab` 并放入构建目录，然后将以下 `Bootstrap` 挂到启动场景的 GameObject 上：
@@ -158,6 +160,7 @@ Documentation/Runtime/  Runtime 模块文档
 Documentation/Editor/   Editor 工具文档
 Samples~/Runtime/       Runtime 示例
 Samples~/Editor/        Editor 示例
+Tool~/                  可安装的配套工具
 Tests/                  自动化测试
 Plugins/                生成器等插件
 ```
