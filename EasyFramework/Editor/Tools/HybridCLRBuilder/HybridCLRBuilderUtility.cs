@@ -10,21 +10,27 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 
+#if EF_HYBRIDCLR_9_OR_NEWER
+using HybridCLREditor = HybridCLR;
+#else
+using HybridCLREditor = HybridCLR.Editor;
+#endif
+
 namespace EasyFramework.Editor
 {
     public static class HybridCLRBuilderUtility
     {
         public static void BuildBySettings(string outputPath)
         {
-            if (!HybridCLR.Editor.SettingsUtil.Enable) return;
-            HybridCLR.Editor.Commands.PrebuildCommand.GenerateAll();
+            if (!HybridCLREditor.SettingsUtil.Enable) return;
+            HybridCLREditor.Commands.PrebuildCommand.GenerateAll();
 
             var stage = FileHelper.CreateTempPath(outputPath);
             try
             {
                 FileHelper.CreateDirectory(stage);
-                var dllDir = HybridCLR.Editor.SettingsUtil.GetHotUpdateDllsOutputDirByTarget(EditorUserBuildSettings.activeBuildTarget);
-                var dllStripDir = HybridCLR.Editor.SettingsUtil.GetAssembliesPostIl2CppStripDir(EditorUserBuildSettings.activeBuildTarget);
+                var dllDir = HybridCLREditor.SettingsUtil.GetHotUpdateDllsOutputDirByTarget(EditorUserBuildSettings.activeBuildTarget);
+                var dllStripDir = HybridCLREditor.SettingsUtil.GetAssembliesPostIl2CppStripDir(EditorUserBuildSettings.activeBuildTarget);
 
                 var info = CreateHybridCLRVersionInfo();
                 if (info.allDlls?.Length > 0)
@@ -73,7 +79,7 @@ namespace EasyFramework.Editor
         {
             List<string> dllList = new List<string>();
             
-            var hybridSettings = HybridCLR.Editor.Settings.HybridCLRSettings.Instance;
+            var hybridSettings = HybridCLREditor.SettingsUtil.HybridCLRSettings;
             if (hybridSettings.hotUpdateAssemblies?.Length > 0)
             {
                 foreach (var definition in hybridSettings.hotUpdateAssemblies) dllList.Add(definition);

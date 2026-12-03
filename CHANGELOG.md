@@ -1,5 +1,30 @@
 # 更新日志
 
+## [1.0.3] - 2026-12-03
+
+### 新增
+
+- AssetBundle 窗口新增材质筛选，可将材质纳入资源列表和统计。
+- 新增 `Install > Tools` 菜单，可安装配套的 Windows x64 Excel 配置导出工具及默认表格；运行工具需要 .NET 10 Runtime。
+
+### 变更
+
+- UPM 包名由 `com.cookie.easyframework` 调整为 `cn.mengchengxin.easyframework`，官网地址更新为 `https://easyframework.cn/`。
+- 移除 Profiler 的多摄像机检测功能，以兼容内置渲染管线。
+- UPM 包版本更新至 `1.0.3`。
+
+### 修复
+
+- 修复 HybridCLR 9.0 及以上版本的 Editor API 命名空间变化导致的编译错误，同时保留对 8.14.1 的编译兼容。
+- 修复编辑模式下打开框架调试面板时创建运行时对象的问题；面板只显示已经创建的模块。
+- 修复 AssetBundle 模拟分析失败后无法从窗口重试的问题。
+
+### 升级提示
+
+- 如果工程使用旧包名，请将包引用和直接引用的包内路径更新为 `cn.mengchengxin.easyframework`。
+- 移除代码中对 `MultipleCameraDebugBehaviour`、`ProfilerManager.MultipleCameraDebugBehaviour` 和 `ProfilerSettings.multipleCameraDebugBehaviour` 的引用；已保存的旧设置字段不再生效。
+- 升级 HybridCLR 后，启用热更新前仍需按 HybridCLR 的安装流程更新运行时和构建环境。
+
 ## [1.0.2] - 2026-11-24
 
 ### 新增

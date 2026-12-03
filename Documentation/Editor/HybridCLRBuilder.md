@@ -2,6 +2,8 @@
 
 `HybridCLRBuilder` 在启用 `EF_HYBRIDCLR` 编译符号并安装 HybridCLR 后可用。它负责生成 HybridCLR 热更新程序集和裁剪后元数据文件，并实现 `IToolEvent<AssetBuilder>`，因此会在 `AssetBuilder` 执行时自动触发。
 
+安装的 HybridCLR 包版本达到 9.0.0 时，框架通过程序集版本定义使用 9.x 的 Editor API 命名空间；旧版本继续使用原有命名空间。升级 HybridCLR 后仍需按其安装流程更新对应的运行时和构建环境。
+
 ## 菜单
 
 | 菜单 | 作用 |
