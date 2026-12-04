@@ -1,5 +1,11 @@
 # 更新日志
 
+## [Unreleased]
+
+### 变更
+
+- 安装菜单从 `Install > Tools` 移至 `EasyFramework > Editor > Install Tools`，并将安装逻辑整合到 `EasyFrameworkEditorMenuItem`。
+
 ## [1.0.3] - 2026-12-03
 
 ### 新增

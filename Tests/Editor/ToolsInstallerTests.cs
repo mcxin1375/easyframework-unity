@@ -25,7 +25,7 @@ namespace EasyFramework.Tests
             Assert.That(File.Exists(Path.Combine(source, "EasyFramework.Excel", "Settings", "#_Settings.xlsx")), Is.True);
             try
             {
-                Assert.That(EditorApplication.ExecuteMenuItem("Install/Tools"), Is.True);
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools"), Is.True);
                 foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
                 {
                     var installedFile = Path.Combine(destination, file.Substring(source.Length + 1));
@@ -64,7 +64,7 @@ namespace EasyFramework.Tests
                 File.WriteAllText(customFile, "keep this");
 
                 LogAssert.Expect(LogType.Assert, new Regex("Cancelling DisplayDialog:"));
-                Assert.That(EditorApplication.ExecuteMenuItem("Install/Tools"), Is.True);
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools"), Is.True);
 
                 CollectionAssert.AreEqual(oldSettings, File.ReadAllBytes(installedSettings));
                 Assert.That(File.ReadAllText(customFile), Is.EqualTo("keep this"));

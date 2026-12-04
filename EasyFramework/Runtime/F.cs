@@ -6,7 +6,6 @@
 
 using UnityEngine;
 using System;
-using System.Runtime.ExceptionServices;
 
 namespace EasyFramework
 {
@@ -67,13 +66,6 @@ namespace EasyFramework
                     _state = EState.Initializing;
                     try
                     {
-                        EasyFrameworkSettings.CreateInstance();
-                        FDebug.DebugLevel = EasyFrameworkSettings.Instance.debugLevel;
-                        EasyFramework.WindowManager.CreateInstance();
-                        EasyFramework.SpriteLoader.CreateInstance();
-                        EasyFramework.ShaderLoader.CreateInstance();
-                        EasyFramework.SceneLoader.CreateInstance();
-                        EasyFramework.AudioPlayer.CreateInstance();
                         await EasyFramework.DLCManager.Instance.InitializeAsync();
                         await EasyFramework.AssetBundleLoader.Instance.InitializeAsync();
                         _state = EState.Initialized;
@@ -97,6 +89,7 @@ namespace EasyFramework
         private static void InitOnLoadMethod()
         {
             var settings = EasyFrameworkSettings.CreateInstance();
+            FDebug.DebugLevel = EasyFrameworkSettings.Instance.debugLevel;
             if (settings.autoInitialize) InitializeAsync().Forget();
         }
     }

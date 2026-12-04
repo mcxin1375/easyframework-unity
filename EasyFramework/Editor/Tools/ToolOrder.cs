@@ -9,6 +9,7 @@ namespace EasyFramework.Editor
     public static class ToolOrder
     {
         public const int AssetImporter = MenuItemOrder.Tools + 100;
+        public const int ExcelImporter = MenuItemOrder.Tools + 150;
         
         public const int AssetCreator = MenuItemOrder.Tools + 200;
         

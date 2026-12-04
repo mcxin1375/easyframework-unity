@@ -63,7 +63,7 @@ HybridCLR 功能按需启用，但其程序集引用目前仍是包的编译前�
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
-通过 Unity 菜单 `Install > Tools` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；当前提供 Windows x64 的 Excel 配置导出工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
+通过 Unity 菜单 `EasyFramework > Editor > Install Tools` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；当前提供 Windows x64 的 Excel 配置导出工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
 
 ### 2. 初始化并进入业务
 
@@ -139,7 +139,7 @@ public static class GameBuild
 | UI 与表现    | [WindowManager](Documentation/Runtime/WindowManager.md) · [SceneLoader](Documentation/Runtime/SceneLoader.md) · [SpriteLoader](Documentation/Runtime/SpriteLoader.md) · [ShaderLoader](Documentation/Runtime/ShaderLoader.md)                                                                                                                                                                                                                                                                                     |
 | 常用模块      | [InputManager](Documentation/Runtime/InputManager.md) · [PoolManager](Documentation/Runtime/PoolManager.md) · [AudioPlayer](Documentation/Runtime/AudioPlayer.md)                                                                                                                                                                                                                                                                                                                                                 |
 | 集成与诊断     | [HybridCLRManager](Documentation/Runtime/HybridCLRManager.md) · [Profiler](Documentation/Runtime/Profiler.md) · [ECS 当前边界](Documentation/Runtime/WorldManager.md)                                                                                                                                                                                                                                                                                                                                                 |
-| Editor 工具 | [ToolBase](Documentation/Editor/ToolBase.md) · [AssetImporter](Documentation/Editor/AssetImporter.md) · [AssetCreator](Documentation/Editor/AssetCreator.md) · [AssetBuilder](Documentation/Editor/AssetBuilder.md) · [AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md) · [HybridCLRBuilder](Documentation/Editor/HybridCLRBuilder.md) · [DLCBuilder](Documentation/Editor/DLCBuilder.md) · [PlayerBuilder](Documentation/Editor/PlayerBuilder.md) |
+| Editor 工具 | [ToolBase](Documentation/Editor/ToolBase.md) · [ExcelImporter](Documentation/Editor/ExcelImporter.md) · [AssetImporter](Documentation/Editor/AssetImporter.md) · [AssetCreator](Documentation/Editor/AssetCreator.md) · [AssetBuilder](Documentation/Editor/AssetBuilder.md) · [AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md) · [HybridCLRBuilder](Documentation/Editor/HybridCLRBuilder.md) · [DLCBuilder](Documentation/Editor/DLCBuilder.md) · [PlayerBuilder](Documentation/Editor/PlayerBuilder.md) |
 
 ## 接入边界
 
