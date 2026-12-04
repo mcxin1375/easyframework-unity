@@ -12,7 +12,7 @@ namespace EasyFramework.Profiler.Editor
 {
     public class ProfilerProvider : ProjectSettingsProvider<ProfilerSettings>
     {
-        public const string SettingPath = "Project/EasyFramework Profiler";
+        public const string SettingPath = EasyFrameworkProvider.SettingPath + "/Profiler";
         
         [SettingsProvider]
         public static SettingsProvider Create() => Singleton<ProfilerProvider>.Instance;

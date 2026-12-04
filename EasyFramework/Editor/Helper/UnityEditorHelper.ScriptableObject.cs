@@ -41,7 +41,13 @@ namespace EasyFramework.Editor
         public static void SaveScriptableObject(string saveFile, ScriptableObject scriptableObject, bool saveAsText = true)
         {
             if (string.IsNullOrEmpty(saveFile)) return;
-            if (scriptableObject == null || EditorUtility.IsPersistent(scriptableObject)) return;
+            if (scriptableObject == null) return;
+            if (EditorUtility.IsPersistent(scriptableObject))
+            {
+                EditorUtility.SetDirty(scriptableObject);
+                AssetDatabase.SaveAssetIfDirty(scriptableObject);
+                return;
+            }
 
             string directoryName = Path.GetDirectoryName(saveFile);
             if (!Directory.Exists(directoryName)) Directory.CreateDirectory(directoryName);

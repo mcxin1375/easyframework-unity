@@ -44,10 +44,6 @@ namespace EasyFramework
             }
         }
         
-#if EF_HYBRIDCLR
-        public static HybridCLRManager HybridCLRManager => HybridCLRManager.Instance;
-#endif
-        
         private enum EState
         {
             None,

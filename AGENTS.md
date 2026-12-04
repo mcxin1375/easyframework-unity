@@ -4,7 +4,7 @@
 
 ## 总体约定
 
-- 业务代码通过全局入口 `F.xxx` 访问运行时模块，不直接依赖模块的具体实现类。
+- 业务代码通过全局入口 `F.xxx` 访问运行时模块，不直接依赖模块的具体实现类；HybridCLR 导入 `EasyFramework.HybridCLR` 命名空间并使用 `HybridCLRManager.Instance`。
 - 使用资源、窗口、DLC 或其他依赖框架初始化的功能前，必须先调用一次并等待 `await F.InitializeAsync()` 完成。
 - Runtime 代码不能引用 Editor 程序集；Editor 工具、构建逻辑和编辑器扩展应放在 Editor 程序集或 Editor 目录中。
 - 新增功能时优先使用已有接口和扩展点，并阅读对应的 Runtime 或 Editor 文档后再实现。
@@ -16,7 +16,7 @@
 - 涉及整体架构或框架初始化时，阅读 `Documentation/Runtime/F.md`。
 - 涉及安装或示例时，阅读 `Documentation/GettingStarted.md` 和 `Documentation/Examples.md`；可导入示例类位于 `Samples~/Runtime/` 和 `Samples~/Editor/`。
 - 涉及 Controller 或 ECS 时，先核对对应文档的当前实现限制，再选择可用入口。
-- 涉及某个 `F.xxx` 模块时，阅读对应的 Runtime 文档。
+- 涉及某个 `F.xxx` 模块时，阅读对应的 Runtime 文档；涉及 HybridCLR 接入时，阅读 `Documentation/Runtime/HybridCLRManager.md`。
 - 涉及 Editor 工具时，先阅读 `Documentation/Editor/ToolBase.md`。
 - 涉及具体 Editor 工具时，再阅读 `Documentation/Editor/` 下对应的工具文档。
 - 涉及多个模块或完整发布流程时，补充阅读相关依赖模块的文档。

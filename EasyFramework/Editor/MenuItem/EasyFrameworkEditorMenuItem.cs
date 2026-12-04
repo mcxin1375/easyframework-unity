@@ -4,6 +4,8 @@
 // describe:
 //----------------------------------------------------------------*/
 
+using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -33,14 +35,29 @@ namespace EasyFramework.Editor
             }
 
             var destination = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "EasyFramework.Tools");
-            if (Directory.Exists(destination) && !EditorUtility.DisplayDialog(
-                    "安装 EasyFramework.Tools",
-                    $"目录已存在：{destination}\n安装会覆盖同名文件，并删除工具包中不存在的文件和目录，是否继续？",
-                    "继续安装", "取消"))
-                return;
+            InstallMissingTools(source, destination);
+        }
 
-            FileHelper.CopyDirectory(source, destination, compareDifferent: false, deleteNotExists: true);
-            Debug.Log($"EasyFramework.Tools 已安装到：{destination}");
+        private static void InstallMissingTools(string source, string destination)
+        {
+            var added = new List<string>();
+            var skipped = new List<string>();
+            var tools = Directory.GetDirectories(source);
+            Array.Sort(tools, StringComparer.OrdinalIgnoreCase);
+            foreach (var tool in tools)
+            {
+                var name = Path.GetFileName(tool);
+                var target = Path.Combine(destination, name);
+                if (Directory.Exists(target))
+                {
+                    skipped.Add(name);
+                    continue;
+                }
+                Directory.CreateDirectory(target);
+                FileHelper.CopyDirectory(tool, target, compareDifferent: false, deleteNotExists: false);
+                added.Add(name);
+            }
+            Debug.Log($"EasyFramework.Tools 安装完成：{destination}\n新增：{(added.Count == 0 ? "无" : string.Join(", ", added))}\n跳过：{(skipped.Count == 0 ? "无" : string.Join(", ", skipped))}");
         }
 
         [MenuItem("EasyFramework/Editor/ProjectDataPath(Show in Explorer)", priority = Priority + 100)]

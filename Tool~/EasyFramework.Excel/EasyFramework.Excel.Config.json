@@ -1,0 +1,15 @@
+{
+  "InputExcelPath": "Excels",
+  "OutputScriptPath": "Code",
+  "OutputDataPath": "Data",
+  "Namespace": "Game",
+  "ClassPrefix": "",
+  "ClassSuffix": "",
+  "OutputDataFileName": "ConfigData.bytes",
+  "OutputDataType": "json",
+  "RowDesc": 1,
+  "RowKey": 2,
+  "RowType": 3,
+  "RowCS": 5,
+  "RowDataIndex": 6
+}

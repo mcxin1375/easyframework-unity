@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using EasyFramework.Editor;
@@ -22,11 +23,14 @@ namespace EasyFramework.Tests
             var package = PackageInfo.FindForAssembly(typeof(EasyFrameworkMenuItem).Assembly);
             var source = Path.Combine(package.resolvedPath, "Tool~");
             Assert.That(File.Exists(Path.Combine(source, "EasyFramework.Excel", "EasyFramework.Excel.exe")), Is.True);
-            Assert.That(File.Exists(Path.Combine(source, "EasyFramework.Excel", "Settings", "#_Settings.xlsx")), Is.True);
+            Assert.That(File.Exists(Path.Combine(source, "EasyFramework.Excel", "EasyFramework.Excel.Config.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(source, "EasyFramework.Excel", "#Template.xlsx")), Is.True);
+            Assert.That(Directory.Exists(Path.Combine(source, "EasyFramework.Excel", "Settings")), Is.False);
             try
             {
-                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools"), Is.True);
-                foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools~"), Is.True);
+                foreach (var tool in Directory.GetDirectories(source))
+                foreach (var file in Directory.GetFiles(tool, "*", SearchOption.AllDirectories))
                 {
                     var installedFile = Path.Combine(destination, file.Substring(source.Length + 1));
                     Assert.That(File.Exists(installedFile), Is.True, installedFile);
@@ -43,15 +47,14 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void InstallMenu_CancelledOverwritePreservesExistingFiles()
+        public void InstallMenu_SkipsExistingToolDirectory()
         {
-            Assume.That(Application.isBatchMode, Is.True, "The overwrite confirmation requires batch mode.");
             var destination = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "EasyFramework.Tools");
             Assume.That(Directory.Exists(destination), Is.False, "The project already has an installed tools directory.");
 
             var package = PackageInfo.FindForAssembly(typeof(EasyFrameworkMenuItem).Assembly);
-            var sourceSettings = Path.Combine(package.resolvedPath, "Tool~", "EasyFramework.Excel", "Settings", "#_Settings.xlsx");
-            var installedSettings = Path.Combine(destination, "EasyFramework.Excel", "Settings", "#_Settings.xlsx");
+            var sourceSettings = Path.Combine(package.resolvedPath, "Tool~", "EasyFramework.Excel", "EasyFramework.Excel.Config.json");
+            var installedSettings = Path.Combine(destination, "EasyFramework.Excel", "EasyFramework.Excel.Config.json");
             var customFile = Path.Combine(destination, "FutureTool", "nested", "custom.txt");
             try
             {
@@ -63,8 +66,8 @@ namespace EasyFramework.Tests
                 File.SetLastWriteTimeUtc(installedSettings, File.GetLastWriteTimeUtc(sourceSettings));
                 File.WriteAllText(customFile, "keep this");
 
-                LogAssert.Expect(LogType.Assert, new Regex("Cancelling DisplayDialog:"));
-                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools"), Is.True);
+                LogAssert.Expect(LogType.Log, new Regex("跳过：.*EasyFramework.Excel"));
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Editor/Install Tools~"), Is.True);
 
                 CollectionAssert.AreEqual(oldSettings, File.ReadAllBytes(installedSettings));
                 Assert.That(File.ReadAllText(customFile), Is.EqualTo("keep this"));
@@ -73,6 +76,41 @@ namespace EasyFramework.Tests
             finally
             {
                 if (Directory.Exists(destination)) Directory.Delete(destination, true);
+            }
+        }
+
+        [Test]
+        public void InstallMissingTools_AddsOnlyNewDirectoriesAndLogsBothGroups()
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"EasyFramework-ToolGroups-{Guid.NewGuid():N}");
+            var source = Path.Combine(root, "source");
+            var destination = Path.Combine(root, "destination");
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(source, "ExistingTool"));
+                Directory.CreateDirectory(Path.Combine(source, "NewTool", "nested"));
+                Directory.CreateDirectory(Path.Combine(destination, "ExistingTool"));
+                Directory.CreateDirectory(Path.Combine(destination, "OtherTool"));
+                File.WriteAllText(Path.Combine(source, "ExistingTool", "tool.txt"), "new version");
+                File.WriteAllText(Path.Combine(source, "ExistingTool", "missing.txt"), "must be skipped");
+                File.WriteAllText(Path.Combine(source, "NewTool", "nested", "tool.txt"), "installed");
+                File.WriteAllText(Path.Combine(source, "root.txt"), "not a tool");
+                File.WriteAllText(Path.Combine(destination, "ExistingTool", "tool.txt"), "old version");
+                File.WriteAllText(Path.Combine(destination, "OtherTool", "keep.txt"), "keep");
+
+                LogAssert.Expect(LogType.Log, new Regex("新增：NewTool\\r?\\n跳过：ExistingTool"));
+                typeof(EasyFrameworkEditorMenuItem).GetMethod("InstallMissingTools", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { source, destination });
+
+                Assert.That(File.ReadAllText(Path.Combine(destination, "ExistingTool", "tool.txt")), Is.EqualTo("old version"));
+                Assert.That(File.Exists(Path.Combine(destination, "ExistingTool", "missing.txt")), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(destination, "NewTool", "nested", "tool.txt")), Is.EqualTo("installed"));
+                Assert.That(File.ReadAllText(Path.Combine(destination, "OtherTool", "keep.txt")), Is.EqualTo("keep"));
+                Assert.That(File.Exists(Path.Combine(destination, "root.txt")), Is.False);
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
             }
         }
 

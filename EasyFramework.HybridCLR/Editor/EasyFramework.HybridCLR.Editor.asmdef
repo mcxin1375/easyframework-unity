@@ -1,0 +1,21 @@
+{
+    "name": "EasyFramework.HybridCLR.Editor",
+    "references": [
+        "EasyFramework",
+        "EasyFramework.Editor",
+        "EasyFramework.HybridCLR"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "defineConstraints": [
+        "EF_HYBRIDCLR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.code-philosophy.hybridclr",
+            "expression": "",
+            "define": "EF_HYBRIDCLR"
+        }
+    ]
+}

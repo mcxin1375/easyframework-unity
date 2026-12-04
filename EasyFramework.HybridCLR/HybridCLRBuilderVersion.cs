@@ -6,7 +6,7 @@
 
 using System;
 
-namespace EasyFramework
+namespace EasyFramework.HybridCLR
 {
     [Serializable]
     public class HybridCLRBuilderVersion : ToolVersion

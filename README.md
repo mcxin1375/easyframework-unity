@@ -51,19 +51,19 @@ EasyFramework/Tools/PlayerBuilder - Execute
 
 `package.json` 声明 Newtonsoft.Json 和 Scriptable Build Pipeline 依赖；包本身未声明最低 Unity 版本，[配套示例工程](https://github.com/mcxin1375/easyframework-projects)使用 Unity 2022.3.62f3。
 
-当前程序集还无条件引用 TextMesh Pro、Universal RP 和 HybridCLR；UI 功能需要 Unity UI。请先在目标工程中准备这些依赖，再通过 Unity Package Manager 的 **Add package from git URL** 安装：
+当前程序集引用 TextMesh Pro 和 Universal RP；UI 功能需要 Unity UI。请先在目标工程中准备这些依赖，再通过 Unity Package Manager 的 **Add package from git URL** 安装：
 
 ```text
 https://github.com/mcxin1375/easyframework-unity.git
 ```
 
-HybridCLR 功能按需启用，但其程序集引用目前仍是包的编译前提。不使用这些集成的项目，需要在自己维护的包中处理相应程序集引用和代码依赖。完整步骤与限制见 [安装前提](Documentation/GettingStarted.md)。
+HybridCLR 是可选集成，安装 HybridCLR 9.x 后会自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。HybridCLR 8.x 及更早版本不兼容。完整步骤与限制见 [安装前提](Documentation/GettingStarted.md)。
 
-使用自定义 asmdef 时，业务程序集引用 `EasyFramework`，Editor 工具程序集引用 `EasyFramework.Editor`；使用 Profiler 的程序集还需引用 `EasyFramework.Profiler`。
+使用自定义 asmdef 时，业务程序集引用 `EasyFramework`，Editor 工具程序集引用 `EasyFramework.Editor`；使用 HybridCLR 或 Profiler 的程序集还需分别引用 `EasyFramework.HybridCLR` 或 `EasyFramework.Profiler`。HybridCLR 命名空间为 `EasyFramework.HybridCLR`，入口为 `HybridCLRManager.Instance`。
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
-通过 Unity 菜单 `EasyFramework > Editor > Install Tools` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；当前提供 Windows x64 的 Excel 配置导出工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
+通过 Unity 菜单 `EasyFramework > Editor > Install Tools~` 可将尚未安装的配套工具添加到与 `Assets` 同级的 `EasyFramework.Tools`；已有工具目录会跳过。当前提供 Windows x64 的 Excel 配置导出工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
 
 ### 2. 初始化并进入业务
 

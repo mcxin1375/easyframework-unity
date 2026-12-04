@@ -23,7 +23,7 @@
 | [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 旧输入事件订阅与解绑 |
 | [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 文本 GET、文件下载、进度接收与调用方管理的取消令牌 |
 | [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
-| [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 HybridCLR 入口 |
+| [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `HybridCLRManager.Instance` 入口，引用 `EasyFramework.HybridCLR` |
 | [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 已有 World 集成下的 System 定义 |
 | [ProfilerExample.cs](../Samples~/Runtime/ProfilerExample.cs) | 显式启动与隐藏性能面板 |
 

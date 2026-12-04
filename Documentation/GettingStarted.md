@@ -12,30 +12,32 @@ https://github.com/mcxin1375/easyframework-unity.git
 
 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.3`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
-当前 `EasyFramework/Runtime/EasyFramework.asmdef` 还无条件引用 TextMesh Pro、Universal RP、HybridCLR 程序集，Profiler 也引用 URP。因此纯净工程仅添加 Git URL 可能不能编译。先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
+当前程序集引用 TextMesh Pro 和 Universal RP，Profiler 也引用 URP。先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
 - Unity UI：com.unity.ugui。
 - TextMesh Pro：com.unity.textmeshpro。
 - Universal RP：com.unity.render-pipelines.universal。
-- HybridCLR：通过 Git URL https://github.com/focus-creative-games/hybridclr_unity.git 安装，并按其要求配置。
 
-不使用这些集成的项目，需要在项目维护的包中拆分相应 asmdef 引用；当前包还没有完全隔离可选依赖。不要只删除 GUID 而忽略实际代码引用。业务 asmdef 引用 EasyFramework；Editor 工具单独引用 EasyFramework.Editor。Profiler 示例另外引用 EasyFramework.Profiler。
+HybridCLR 是可选集成。需要时通过 Git URL https://github.com/focus-creative-games/hybridclr_unity.git 安装 HybridCLR 9.x 并按其要求配置；8.x 及更早版本不兼容。安装后 Unity 自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。
+
+业务 asmdef 引用 EasyFramework；Editor 工具单独引用 EasyFramework.Editor。使用 HybridCLR 的程序集还需引用 EasyFramework.HybridCLR，导入同名命名空间并通过 `HybridCLRManager.Instance` 访问，在 `Project Settings > EasyFramework > HybridCLR` 配置入口类型和方法；Profiler 示例另外引用 EasyFramework.Profiler。
 
 在 `Package Manager > Easy Framework > Samples` 导入唯一的 **EasyFramework Samples** 条目，源码位于 [Samples~](../Samples~)。Unity 将其复制到 `Assets/Samples/<框架显示名>/<框架版本>/EasyFramework Samples`。所有简短示例类直接放在 `Runtime` 和 `Editor` 两个目录，必要前提、调用和释放方式写在代码注释中，没有独立说明 Markdown 或运行场景。导入本身不会自动执行业务；资源、URL 和构建配置由接入工程提供。源码索引见 [示例](Examples.md)。
 
-需要配套工具时，选择 Unity 菜单 `EasyFramework > Editor > Install Tools`，将包内 `Tool~` 复制到项目根目录的 `EasyFramework.Tools`，与 `Assets` 同级。当前包含 Windows x64 的 `EasyFramework.Excel/EasyFramework.Excel.exe` 和默认 `Settings` 表格。目标目录已存在时会先确认；继续安装会覆盖同名文件（即使文件大小和修改时间相同），并删除工具包中不存在的文件和目录。取消安装会保留现有目录。
+需要配套工具时，选择 Unity 菜单 `EasyFramework > Editor > Install Tools~`。该菜单遍历包内 `Tool~` 的第一层工具目录，将尚不存在的工具复制到工程根目录的 `EasyFramework.Tools`；目标工具目录已存在时整目录跳过。Console 会分别列出新增和跳过的工具。Windows x64 的 `EasyFramework.Excel.exe`、默认 `EasyFramework.Excel.Config.json` 和 `#Template.xlsx` 位于同一目录。
 
 `EasyFramework.Excel.exe` 是依赖框架的单文件程序。运行前请安装 Windows x64 版 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)；已安装对应版本的 .NET SDK 也可以。可通过 `dotnet --list-runtimes` 确认存在 `Microsoft.NETCore.App 10.x`。
 
-Excel 工具支持指定输入表格、代码输出和数据输出目录：
+Excel 工具的输入、输出和格式均在 JSON 中配置。默认读取可执行文件同级的配置，也可以指定另一份配置文件：
 
 ```text
-EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe <excel-dir> <code-dir> <data-dir> [--output-type json|binary]
+EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe
+EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe --config <配置文件路径>
 ```
 
-导出会清空指定的代码和数据输出目录，再写入生成结果；请为生成文件单独准备目录。
+配置中的相对路径以配置文件所在目录为基准。命令行导出会清空配置的代码和数据输出目录，再写入生成结果；请为生成文件单独准备目录。
 
-在 Unity 中也可通过 `Project Settings > EasyFramework Tools > ExcelImporter` 配置，并运行 `EasyFramework/Tools/ExcelImporter - Execute`。该入口先导出到临时目录，再更新生成文件，保留目标目录中的其他文件和 `.meta`；安装目录不存在时会调用安装菜单。完整设置见 [ExcelImporter](Editor/ExcelImporter.md)。
+在 Unity 中也可通过 `Project Settings > EasyFramework Tools > ExcelImporter` 安装 Excel 工具和直接编辑所选 JSON，并运行 `EasyFramework/Tools/ExcelImporter - Execute`。该入口先导出到临时目录，再更新生成文件，保留目标目录中的其他文件和 `.meta`。完整设置见 [ExcelImporter](Editor/ExcelImporter.md)。
 
 ## 2. 资源目录与请求
 
@@ -120,7 +122,7 @@ PlayerBuilder.assetBuilder 默认 true，会先触发 AssetBuilder，再构建 P
 
 ## 当前边界
 
-DLC 独立分包下载暂不可用。HybridCLR 是可选集成，需要安装插件、配置 EF_HYBRIDCLR 对应环境，并验证程序集构建、下载与加载。
+DLC 独立分包下载暂不可用。使用 HybridCLR 集成时，需要安装并配置 HybridCLR 9.x，并验证程序集构建、下载与加载。
 
 当前没有 F.WorldManager，ECS 的包外入口尚不完整。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
 

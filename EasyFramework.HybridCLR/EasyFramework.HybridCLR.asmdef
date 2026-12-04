@@ -1,0 +1,17 @@
+{
+    "name": "EasyFramework.HybridCLR",
+    "references": [
+        "GUID:73325a7e2bce08341b61ab53f0f987ac",
+        "GUID:13ba8ce62aa80c74598530029cb2d649"
+    ],
+    "defineConstraints": [
+        "EF_HYBRIDCLR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.code-philosophy.hybridclr",
+            "expression": "",
+            "define": "EF_HYBRIDCLR"
+        }
+    ]
+}

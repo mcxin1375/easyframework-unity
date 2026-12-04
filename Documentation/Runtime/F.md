@@ -50,9 +50,8 @@ public sealed class GameController : Controller<GameController>
 | `F.InputManager` | 旧版 Unity Input 输入事件 | [InputManager](InputManager.md) |
 | `F.PoolManager` | GameObject 对象池 | [PoolManager](PoolManager.md) |
 | `F.AudioPlayer` | 音效、音乐与频道 | [AudioPlayer](AudioPlayer.md) |
-| `F.HybridCLRManager` | 可选热更新接入，仅 EF_HYBRIDCLR 下存在 | [HybridCLRManager](HybridCLRManager.md) |
 
-ETask 是独立类型，见 [ETask](ETask.md)。Profiler 使用独立程序集和命名空间，见 [Profiler](Profiler.md)。当前没有 `F.WorldManager`，ECS 的可用范围见 [ECS](WorldManager.md)。
+ETask 是独立类型，见 [ETask](ETask.md)。HybridCLR 接入通过独立程序集的 `HybridCLRManager.Instance` 使用，见 [HybridCLRManager](HybridCLRManager.md)。Profiler 使用独立程序集和命名空间，见 [Profiler](Profiler.md)。当前没有 `F.WorldManager`，ECS 的可用范围见 [ECS](WorldManager.md)。
 
 完整流程见 [快速开始](../GettingStarted.md)，可导入代码见 [基础示例](../Examples.md)。
 

@@ -8,12 +8,6 @@
 
 using UnityEditor;
 
-#if EF_HYBRIDCLR_9_OR_NEWER
-using HybridCLREditor = HybridCLR;
-#else
-using HybridCLREditor = HybridCLR.Editor;
-#endif
-
 namespace EasyFramework.Editor
 {
     public class HybridCLRBuilder : ToolBase<HybridCLRBuilder>, IToolEvent<AssetBuilder>
@@ -28,13 +22,13 @@ namespace EasyFramework.Editor
         [MenuItem("EasyFramework/Tools/HybridCLRBuilder - Execute (HybridCLR-CompileDllActiveBuildTarget)", priority = ToolOrder.HybridCLRBuilder)]
         public static void MenuItem2()
         {
-            HybridCLREditor.Commands.CompileDllCommand.CompileDllActiveBuildTarget();
+            global::HybridCLR.Commands.CompileDllCommand.CompileDllActiveBuildTarget();
             Instance.Execute();
         }
         [MenuItem("EasyFramework/Tools/HybridCLRBuilder - Execute (HybridCLR-GenerateAll)", priority = ToolOrder.HybridCLRBuilder)]
         public static void MenuItem3()
         {
-            HybridCLREditor.Commands.PrebuildCommand.GenerateAll();
+            global::HybridCLR.Commands.PrebuildCommand.GenerateAll();
             Instance.Execute();
         }
     }

@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "GUID:73325a7e2bce08341b61ab53f0f987ac",
+        "GUID:e5d7c0d33c3872041988adee4febc495",
         "GUID:32c47e60511973e47b558c8d444d91ba",
         "GUID:5c1ff9bd975acec488150743d53a93ca",
         "GUID:c5ecc461727906345a35491a0440694f",
@@ -26,11 +27,6 @@
             "name": "com.code-philosophy.hybridclr",
             "expression": "",
             "define": "EF_HYBRIDCLR"
-        },
-        {
-            "name": "com.code-philosophy.hybridclr",
-            "expression": "9.0.0",
-            "define": "EF_HYBRIDCLR_9_OR_NEWER"
         },
         {
             "name": "Unity",

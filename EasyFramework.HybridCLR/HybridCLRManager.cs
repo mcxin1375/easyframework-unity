@@ -4,18 +4,20 @@
 // describe:
 //----------------------------------------------------------------*/
 
-#if EF_HYBRIDCLR
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using HybridCLR;
 using UnityEngine;
 
-namespace EasyFramework
+namespace EasyFramework.HybridCLR
 {
+    public interface IHybridCLREditorBridge
+    {
+        HybridCLRBuilderVersion HybridCLRBuilderVersion { get; }
+    }
+
     public class HybridCLRManager : Singleton<HybridCLRManager>
     {
         public const string FileExtension = ".bytes";
@@ -69,18 +71,17 @@ namespace EasyFramework
             }
             
             _callback = callback;
-#if UNITY_EDITOR
-            HybridCLRLoadingEditor();
-#endif
+            if (Application.isEditor) HybridCLRLoadingEditor();
         }
 
         public async ETask<Assembly> LoadAsync(string assemblyName, ELoadType loadType = ELoadType.Dll)
         {
-#if UNITY_EDITOR
-            Assembly assemblyEditor = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == assemblyName);
-            HotUpdateHelper.Enter(assemblyEditor);
-            return assemblyEditor;
-#endif
+            if (Application.isEditor)
+            {
+                Assembly assemblyEditor = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == assemblyName);
+                HybridCLRHelper.Enter(assemblyEditor);
+                return assemblyEditor;
+            }
             
             // var result = await F.DLCManager.DownloadFileAsync(assemblyName);
             // if (result)
@@ -92,10 +93,10 @@ namespace EasyFramework
             //             var dllDataFile = $"{EasyFrameworkSettings.Instance.DLCPath}/{assemblyName}{FileExtension}";
             //             var dllPdbDataFile = $"{EasyFrameworkSettings.Instance.DLCPath}/{assemblyName}.pdb{FileExtension}";
             //             
-            //             var assembly = HotUpdateHelper.LoadDll(dllDataFile, dllPdbDataFile);
+            //             var assembly = HybridCLRHelper.LoadDll(dllDataFile, dllPdbDataFile);
             //             _assemblies.Add(assembly);
             //             
-            //             HotUpdateHelper.Enter(assembly);
+            //             HybridCLRHelper.Enter(assembly);
             //
             //             return assembly;
             //         case ELoadType.MetaData:
@@ -103,7 +104,7 @@ namespace EasyFramework
             //                 ? assemblyName
             //                 : $"{assemblyName}{FileExtension}";
             //             var metaDataFile = $"{EasyFrameworkSettings.Instance.DLCPath}/{metaDataFileName}";
-            //             HotUpdateHelper.LoadMetaData(metaDataFile);
+            //             HybridCLRHelper.LoadMetaData(metaDataFile);
             //             
             //             break;
             //     }
@@ -130,12 +131,8 @@ namespace EasyFramework
                     DownloadFiles();
                     break;
                 case EState.Loading:
-#if UNITY_EDITOR
-                    HybridCLRLoadingEditor();
-#else
-
-                    HybridCLRLoading();
-#endif
+                    if (Application.isEditor) HybridCLRLoadingEditor();
+                    else HybridCLRLoading();
                     break;
             }
         }
@@ -210,7 +207,7 @@ namespace EasyFramework
             //             var stripDll = _versionInfo.stripDlls[i];
             //             var fileName = $"{stripDll}{FileExtension}";
             //
-            //             HotUpdateHelper.LoadMetaData(F.LocalStorageManager.ReadAllBytes(fileName, ELocalStorageType.DLC));
+            //             HybridCLRHelper.LoadMetaData(F.LocalStorageManager.ReadAllBytes(fileName, ELocalStorageType.DLC));
             //         }
             //     }
             //     if (_versionInfo.loadDlls?.Length > 0)
@@ -223,12 +220,12 @@ namespace EasyFramework
             //
             //             var dllData = F.LocalStorageManager.ReadAllBytes(fileName, ELocalStorageType.DLC);
             //             var dllPdbData = F.LocalStorageManager.ReadAllBytes(pdbFileName, ELocalStorageType.DLC);
-            //             _assemblies.Add(HotUpdateHelper.LoadDll(dllData, dllPdbData));
+            //             _assemblies.Add(HybridCLRHelper.LoadDll(dllData, dllPdbData));
             //         }
             //     }
             //     foreach (var assembly in _assemblies)
             //     {
-            //         HotUpdateHelper.Enter(assembly);
+            //         HybridCLRHelper.Enter(assembly);
             //     }
             //     OnCompleted(EResult.Success);
             // }
@@ -239,12 +236,11 @@ namespace EasyFramework
             // }
         }
 
-#if UNITY_EDITOR
         private void HybridCLRLoadingEditor()
         {
             try
             {
-                var info = EditorBridge.HybridCLRBuilderVersion;
+                var info = ReflectionUtility.CreateInstance<IHybridCLREditorBridge>().HybridCLRBuilderVersion;
                 if (info == null)
                 {
                     Debug.LogError($"EasyFrameworkAOTEditorBridge.DllVersion is null");
@@ -262,7 +258,7 @@ namespace EasyFramework
 
                 foreach (var assembly in _assemblies)
                 {
-                    HotUpdateHelper.Enter(assembly);
+                    HybridCLRHelper.Enter(assembly);
                 }
                 OnCompleted(EResult.Success);
             }
@@ -272,9 +268,6 @@ namespace EasyFramework
                 OnCompleted(EResult.LoadError);
             }
         }
-#endif
 
     }
 }
-
-#endif

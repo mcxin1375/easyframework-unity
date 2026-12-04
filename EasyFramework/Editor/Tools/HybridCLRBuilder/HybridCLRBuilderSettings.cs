@@ -8,12 +8,6 @@
 
 using UnityEngine;
 
-#if EF_HYBRIDCLR_9_OR_NEWER
-using HybridCLREditor = HybridCLR;
-#else
-using HybridCLREditor = HybridCLR.Editor;
-#endif
-
 namespace EasyFramework.Editor
 {
     [ProjectSettings(ProjectSettingsAttribute.ETag.Editor)]
@@ -34,11 +28,11 @@ namespace EasyFramework.Editor
     {
         void IToolEvent<PlayerBuilder>.OnExecuteBefore()
         {
-            if (!HybridCLREditor.SettingsUtil.Enable) return;
+            if (!global::HybridCLR.SettingsUtil.Enable) return;
             
             if (HybridCLRBuilderSettings.Instance.hybridClrGenerateAll) return;
             {
-                HybridCLREditor.Commands.PrebuildCommand.GenerateAll();
+                global::HybridCLR.Commands.PrebuildCommand.GenerateAll();
             }
         }
     }

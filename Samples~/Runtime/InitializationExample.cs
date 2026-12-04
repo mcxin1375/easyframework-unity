@@ -21,8 +21,7 @@ namespace EasyFramework.Samples.Modules
             Debug.Log($"DLC index={settings.dlcVersionIndex}, RelativePath={settings.streamingAssetsResRelativePath}, " +
                 $"Retry={settings.maxRetryCount}/{settings.retryDelayMs}ms, Cache={settings.resRequestAliveTime}s");
             Debug.Log($"UIRoot={settings.uiRoot}, UI={settings.resolution}/{settings.uiRenderMode}, " +
-                $"Downloads={settings.downloadParallel}, Unzip={settings.unzipParallel}, " +
-                $"Entry={settings.enterType}.{settings.enterMethod}, Debug={settings.debugLevel}");
+                $"Downloads={settings.downloadParallel}, Unzip={settings.unzipParallel}, Debug={settings.debugLevel}");
         }
     }
 }

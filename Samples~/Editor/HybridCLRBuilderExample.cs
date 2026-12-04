@@ -13,7 +13,7 @@ namespace EasyFramework.Samples.Modules.Editor
         [MenuItem("EasyFramework/Samples/Templates/Compile And Build HybridCLR")]
         public static void CompileAndExecute()
         {
-            HybridCLR.Editor.Commands.CompileDllCommand.CompileDllActiveBuildTarget();
+            global::HybridCLR.Commands.CompileDllCommand.CompileDllActiveBuildTarget();
             Execute();
         }
 
@@ -21,7 +21,7 @@ namespace EasyFramework.Samples.Modules.Editor
         [MenuItem("EasyFramework/Samples/Templates/Generate All And Build HybridCLR")]
         public static void GenerateAllAndExecute()
         {
-            HybridCLR.Editor.Commands.PrebuildCommand.GenerateAll();
+            global::HybridCLR.Commands.PrebuildCommand.GenerateAll();
             Execute();
         }
 

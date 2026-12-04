@@ -63,10 +63,6 @@ namespace EasyFramework
         public Vector2 resolution = new Vector2(1920, 1080);
         public EUIRenderMode uiRenderMode = EUIRenderMode.UICamera;
         
-        [Header("HybridCLRManager")]
-        public string enterType = "HotUpdate";
-        public string enterMethod = "Enter";
-
         // [Header("发布时动态更新")]
         // public StreamingAssetsResZipInfo streamingAssetsResZipInfo = new();
         

@@ -7,22 +7,20 @@
 using System.IO;
 using System.Reflection;
 
-namespace EasyFramework
+namespace EasyFramework.HybridCLR
 {
-    public static class HotUpdateHelper
+    public static class HybridCLRHelper
     {
-#if EF_HYBRIDCLR
-        public static HybridCLR.LoadImageErrorCode LoadMetaData(string metaDataFile)
+        public static global::HybridCLR.LoadImageErrorCode LoadMetaData(string metaDataFile)
         {
             FDebug.Log($"[HybridCLR - LoadMetaData] metaDataFile: {metaDataFile}");
             byte[] bytes = File.ReadAllBytes(metaDataFile);
-            return HybridCLR.RuntimeApi.LoadMetadataForAOTAssembly(bytes, HybridCLR.HomologousImageMode.SuperSet);
+            return global::HybridCLR.RuntimeApi.LoadMetadataForAOTAssembly(bytes, global::HybridCLR.HomologousImageMode.SuperSet);
         }
-        public static HybridCLR.LoadImageErrorCode LoadMetaData(byte[] data)
+        public static global::HybridCLR.LoadImageErrorCode LoadMetaData(byte[] data)
         {   
-            return HybridCLR.RuntimeApi.LoadMetadataForAOTAssembly(data, HybridCLR.HomologousImageMode.SuperSet);
+            return global::HybridCLR.RuntimeApi.LoadMetadataForAOTAssembly(data, global::HybridCLR.HomologousImageMode.SuperSet);
         }
-#endif
 
         public static Assembly LoadDll(string dllFile, string pdbFile)
         {
@@ -41,8 +39,8 @@ namespace EasyFramework
 
         public static void Enter(Assembly assembly)
         {
-            var enterType = EasyFrameworkSettings.Instance.enterType;
-            var enterMethod = EasyFrameworkSettings.Instance.enterMethod;
+            var enterType = HybridCLRSettings.Instance.enterType;
+            var enterMethod = HybridCLRSettings.Instance.enterMethod;
 
             string typeFullName = $"{assembly.GetName().Name}.{enterType}";
             var type = assembly.GetType(typeFullName) ?? assembly.GetType(enterType);

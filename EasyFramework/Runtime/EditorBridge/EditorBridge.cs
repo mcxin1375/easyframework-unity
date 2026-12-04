@@ -12,20 +12,12 @@ namespace EasyFramework
     {
         IResLoader ResLoader { get; }
         
-#if EF_HYBRIDCLR
-        HybridCLRBuilderVersion HybridCLRBuilderVersion { get; }
-#endif
-        
         T LoadProjectSetting<T>() where T : ProjectSettings<T>;
     }
 
     internal static class EditorBridge
     {
         public static IResLoader ResLoader => Instance.ResLoader;
-        
-#if EF_HYBRIDCLR
-        public static HybridCLRBuilderVersion HybridCLRBuilderVersion => Instance.HybridCLRBuilderVersion;
-#endif
         
         public static T LoadProjectSetting<T>() where T : ProjectSettings<T> => Instance.LoadProjectSetting<T>();
         

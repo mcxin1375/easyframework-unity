@@ -125,7 +125,8 @@ namespace EasyFramework.Editor
             return Activator.CreateInstance(type) as IDisposable;
         }
         
-        protected readonly GUIStyle SettingsFrameBox = new GUIStyle(GUIStyles.FrameBox) { padding = new RectOffset(1, 1, 1, 0) };
+        private GUIStyle _settingsFrameBox;
+        protected GUIStyle SettingsFrameBox => _settingsFrameBox ??= new GUIStyle(GUIStyles.FrameBox) { padding = new RectOffset(1, 1, 1, 0) };
         
         protected int DrawTabGUI(Rect rect, string[] contents, int tabIndex)
         {

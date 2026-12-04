@@ -4,7 +4,7 @@ Profiler 是包内独立模块，程序集为 `EasyFramework.Profiler`，命名�
 
 ## 配置与启动
 
-项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。运行时功能通过 ProfilerManager.Instance 访问，不再直接创建 ProfilerBehaviour 或遮罩单例。配置包括模块开关、输入遮罩开关、颜色和字号。
+项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework > Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。运行时功能通过 ProfilerManager.Instance 访问，不再直接创建 ProfilerBehaviour 或遮罩单例。配置包括模块开关、输入遮罩开关、颜色和字号。
 
 `ProfilerSettings.autoInitialize` 默认关闭。运行时初始化回调仅在该值为 true 时启动管理器；为 false 时不会自动创建 Profiler 宿主、面板、Recorder 或日志订阅。性能面板的配置默认开启，该配置只在启动模块后生效。发布前应在 Project Settings 中明确设置是否自动启动诊断组件。
 

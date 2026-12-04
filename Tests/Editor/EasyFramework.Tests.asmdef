@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "GUID:73325a7e2bce08341b61ab53f0f987ac",
+        "GUID:e5d7c0d33c3872041988adee4febc495",
         "GUID:f739d2667768ec241b089fc181e6bb76",
         "GUID:32c47e60511973e47b558c8d444d91ba",
         "GUID:2373f786d14518f44b0f475db77ba4de"
@@ -24,11 +25,6 @@
             "name": "com.code-philosophy.hybridclr",
             "expression": "",
             "define": "EF_HYBRIDCLR"
-        },
-        {
-            "name": "com.code-philosophy.hybridclr",
-            "expression": "9.0.0",
-            "define": "EF_HYBRIDCLR_9_OR_NEWER"
         }
     ],
     "noEngineReferences": false

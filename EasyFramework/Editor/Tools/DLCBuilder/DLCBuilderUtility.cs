@@ -12,12 +12,6 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-#if EF_HYBRIDCLR_9_OR_NEWER
-using HybridCLREditor = HybridCLR;
-#elif EF_HYBRIDCLR
-using HybridCLREditor = HybridCLR.Editor;
-#endif
-
 namespace EasyFramework.Editor
 {
     public static class DLCBuilderUtility
@@ -57,7 +51,7 @@ namespace EasyFramework.Editor
                     AssetBundleBuilder.Instance.ProjectPlatformPath,
                 };
 #if EF_HYBRIDCLR
-                if (HybridCLREditor.SettingsUtil.Enable) sourceDirs.Add(HybridCLRBuilder.Instance.ProjectPlatformPath);
+                if (global::HybridCLR.SettingsUtil.Enable) sourceDirs.Add(HybridCLRBuilder.Instance.ProjectPlatformPath);
 #endif
 
                 var dlcVersionFile =  $"{outputDir}/{DLCVersion.FileName}";
