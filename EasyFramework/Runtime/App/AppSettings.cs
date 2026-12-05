@@ -59,18 +59,18 @@ namespace EasyFramework
             set => buildIndex = value;
 #endif
         }
-        public string CdnURL
+        public string DLCBuilderUrl
         {
-            get => dlcURL;
+            get => dlcBuilderUrl;
 #if UNITY_EDITOR
-            set => dlcURL = value;
+            set => dlcBuilderUrl = value;
 #endif
         }
-        public string AppVersionURL
+        public string DLCVersionUrl
         {
-            get => appVersionURL.Replace("{Platform}", PlatformHelper.PlatformName);
+            get => dlcVersionUrl.Replace("{Platform}", PlatformHelper.PlatformName);
 #if UNITY_EDITOR
-            set => appVersionURL = value;
+            set => dlcVersionUrl = value;
 #endif
         }
 
@@ -82,7 +82,9 @@ namespace EasyFramework
         [SerializeField] private int ver2;
         [SerializeField] private int ver3 = 1;
         [SerializeField] private int buildIndex;
-        [SerializeField] private string dlcURL = "";
-        [SerializeField] private string appVersionURL = "";
+        [Header(@"http://*/DLCBuilder")]
+        [SerializeField] private string dlcBuilderUrl = "";
+        [Header(@"http://*/DLCBuilder/{Platform}/LatestVersion.json")]
+        [SerializeField] private string dlcVersionUrl = "";
     }
 }

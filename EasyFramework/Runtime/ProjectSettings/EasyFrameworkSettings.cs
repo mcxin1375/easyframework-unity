@@ -40,7 +40,6 @@ namespace EasyFramework
         [Header("ResLoader Settings")]
         public bool resLoaderEditorMode = true;
         public int resRequestAliveTime = 60;
-        public string streamingAssetsResRelativePath = "DLC";
         public EResLoaderMode resLoaderMode = EResLoaderMode.DLC_StreamingAssets;
         
         /// <summary>
@@ -59,9 +58,6 @@ namespace EasyFramework
         public GameObject uiRoot;
         public Vector2 resolution = new Vector2(1920, 1080);
         public EUIRenderMode uiRenderMode = EUIRenderMode.UICamera;
-        
-        // [Header("发布时动态更新")]
-        // public StreamingAssetsResZipInfo streamingAssetsResZipInfo = new();
         
         [Header("Debug Settings")]
         public EDebugLevel debugLevel = EDebugLevel.Log | EDebugLevel.LogWarning | EDebugLevel.LogError;
@@ -86,7 +82,7 @@ namespace EasyFramework
 
         protected override void OnCreate()
         {
-            StreamingAssetsDLCPath = $"{Application.streamingAssetsPath}/{streamingAssetsResRelativePath}";
+            StreamingAssetsDLCPath = $"{Application.streamingAssetsPath}/{EDLCModeOptions.ResList}";
             
 #if UNITY_EDITOR
             DataPath = Application.persistentDataPath;

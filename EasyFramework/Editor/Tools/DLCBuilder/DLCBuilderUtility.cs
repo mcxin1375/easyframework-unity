@@ -59,7 +59,7 @@ namespace EasyFramework.Editor
 
                 if ((settings.dlcModeOptions & EDLCModeOptions.ResList) > 0)
                 {
-                    BuildDLCContents(Path.Combine(outputDir, DLCHelper.ResListDirectoryName), sourceDirs, out dlcVersion.dlcVersionInfoUid);
+                    BuildDLCContents(Path.Combine(outputDir, nameof(EDLCModeOptions.ResList)), sourceDirs, out dlcVersion.dlcVersionInfoUid);
                 }
                 else throw new InvalidOperationException("A DLC build must include the base DLC mode.");
                 ConfigHelper.Save(dlcVersion, dlcVersionFile, true);
@@ -197,7 +197,7 @@ namespace EasyFramework.Editor
                 builder?.dlcVersion?.versionUid != version.versionUid)
                 throw new InvalidDataException($"Invalid DLC version metadata: {versionPath}");
             ValidateFileName(version.versionName);
-            ValidateManifest(Path.Combine(versionPath, DLCHelper.ResListDirectoryName), version.dlcVersionInfoUid);
+            ValidateManifest(Path.Combine(versionPath, nameof(EDLCModeOptions.ResList)), version.dlcVersionInfoUid);
         }
 
         private static void ValidateManifest(string path, string expectedUid)

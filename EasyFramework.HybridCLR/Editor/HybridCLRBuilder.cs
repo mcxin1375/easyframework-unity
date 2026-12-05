@@ -10,7 +10,7 @@ namespace EasyFramework.HybridCLR.Editor
 
         public HybridCLRLoadConfig GetLoadConfig() => HybridCLRBuilderUtility.CreateLoadConfig();
 
-        void IToolEvent<AssetBuilder>.OnExecuteBefore()
+        protected override void OnSelfExecuteBefore()
         {
             if (!global::HybridCLR.SettingsUtil.Enable) return;
             global::HybridCLR.Commands.PrebuildCommand.GenerateAll();

@@ -195,7 +195,7 @@ namespace EasyFramework.Tests
         public void CopyVersion_InvalidOrUnreadableContent_PreservesStreamingAssets(string failure)
         {
             DLCBuilderUtility.BuildBySettings(_versions);
-            var package = Path.Combine(_versions, "501", DLCHelper.ResListDirectoryName);
+            var package = Path.Combine(_versions, "501", nameof(EDLCModeOptions.ResList));
             var manifestFile = Path.Combine(package, DLCVersionInfo.FileName);
             var info = ConfigHelper.Load<DLCVersionInfo>(manifestFile);
             var resource = Path.Combine(package, info.hashFiles[0].fileName);

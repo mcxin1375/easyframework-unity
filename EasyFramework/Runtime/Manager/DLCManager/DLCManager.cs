@@ -45,7 +45,7 @@ namespace EasyFramework
                         break;
                     case EResLoaderMode.DLC_CDN:
                     
-                        var versionUrl = EasyFrameworkSettings.AppSettings.AppVersionURL;
+                        var versionUrl = EasyFrameworkSettings.AppSettings.DLCVersionUrl;
                         if (!await InitVersionAsync(versionUrl))
                             throw new InvalidOperationException("DLC version initialization failed.");
                         if (!await DLCUpdater.Instance.InitializeAsync())
@@ -63,7 +63,7 @@ namespace EasyFramework
 
         public ETask<IDLCManager.EResult> UpdateAsync()
         {
-            var versionUrl = EasyFrameworkSettings.AppSettings.AppVersionURL;
+            var versionUrl = EasyFrameworkSettings.AppSettings.DLCVersionUrl;
             return EnterAsync(versionUrl);
         }
         public ETask<IDLCManager.EResult> UpdateAsync(string dlcVersion)

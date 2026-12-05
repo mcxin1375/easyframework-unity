@@ -8,29 +8,6 @@ using System;
 
 namespace EasyFramework
 {
-    public class TestApp1 : IAppSettings
-    {
-        public string CompanyName { get; }
-        public string ProductName { get; }
-        public string AppName { get; }
-        public string BundleVersion { get; }
-        public string BundleIdentifier { get; }
-        public int BuildIndex { get; }
-        public string CdnURL { get; }
-        public string AppVersionURL { get; }
-    }
-    public class TestApp2 : IAppSettings
-    {
-        public string CompanyName { get; }
-        public string ProductName { get; }
-        public string AppName { get; }
-        public string BundleVersion { get; }
-        public string BundleIdentifier { get; }
-        public int BuildIndex { get; }
-        public string CdnURL { get; }
-        public string AppVersionURL { get; }
-    }
-
     [Reflection(ReflectionMode.Attribute)]
     public partial interface IAppSettings
     {
@@ -40,8 +17,8 @@ namespace EasyFramework
         string BundleVersion { get; }
         string BundleIdentifier { get; }
         int BuildIndex { get; }
-        string CdnURL { get; }
-        string AppVersionURL { get; }
+        string DLCBuilderUrl { get; }
+        string DLCVersionUrl { get; }
     }
 
     // // 自动生成
