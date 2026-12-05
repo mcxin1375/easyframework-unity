@@ -14,8 +14,9 @@ namespace EasyFramework.Profiler
         public readonly ProfilerCategory ProfilerCategory;
         public readonly string StatName;
         public readonly bool EditorOnly;
+        public readonly bool Detailed;
 
-        public RecorderInfoAttribute(Category category, string statName, bool editorOnly = false)
+        public RecorderInfoAttribute(Category category, string statName, bool editorOnly = false, bool detailed = true)
         {
             switch (category)
             {
@@ -31,6 +32,7 @@ namespace EasyFramework.Profiler
             }
             StatName = statName;
             EditorOnly = editorOnly;
+            Detailed = detailed;
         }
     }
 }

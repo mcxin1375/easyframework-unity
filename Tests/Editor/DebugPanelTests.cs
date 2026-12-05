@@ -48,14 +48,14 @@ namespace EasyFramework.Tests
                         (obj.name == nameof(FBehaviour) || obj.GetComponent<FBehaviour>() != null))
                         createdHosts.Add(obj);
 
-                Assert.That(window.DrewLayout, Is.True, "The provider must be drawn during layout.");
+                Assert.That(window.DrewLayout, Is.True, "The RuntimeWindow must be drawn during layout.");
                 Assert.That(window.Failure, Is.Null,
-                    $"Drawing the Debug provider must not throw; created hosts: {createdHosts.Count}, ControllerManager: {ControllerManager.HasInstance()}.");
+                    $"Drawing the Debug tab must not throw; created hosts: {createdHosts.Count}, ControllerManager: {ControllerManager.HasInstance()}.");
                 Assert.That(createdHosts, Is.Empty, "Drawing the panel must not create a scene host.");
                 Assert.That(ControllerManager.HasInstance(), Is.False);
                 Assert.That(SceneLoader.HasInstance(), Is.False);
                 Assert.That(SpriteLoader.HasInstance(), Is.False);
-                Assert.That(window.DrewRepaint, Is.True, "The provider must also complete a repaint.");
+                Assert.That(window.DrewRepaint, Is.True, "The RuntimeWindow must also complete a repaint.");
 
                 var manager = new ControllerManager();
                 var controllers = (List<IController>)typeof(ControllerManager)
@@ -105,7 +105,9 @@ namespace EasyFramework.Tests
 
     public class DebugPanelTestWindow : EditorWindow
     {
-        private EasyFrameworkDebugProvider _provider;
+        private RuntimeWindow _runtimeWindow;
+        private static readonly MethodInfo RuntimeWindowOnGUI = typeof(RuntimeWindow)
+            .GetMethod("OnGUI", BindingFlags.NonPublic | BindingFlags.Instance);
         public bool DrewLayout { get; private set; }
         public bool DrewRepaint { get; private set; }
         public Exception Failure { get; private set; }
@@ -117,10 +119,15 @@ namespace EasyFramework.Tests
             if (UnityEngine.Event.current.type == EventType.Repaint) DrewRepaint = true;
             try
             {
-                _provider ??= new EasyFrameworkDebugProvider();
-                _provider.OnGUI(string.Empty);
+                _runtimeWindow ??= ScriptableObject.CreateInstance<RuntimeWindow>();
+                RuntimeWindowOnGUI.Invoke(_runtimeWindow, null);
             }
             catch (Exception exception) { Failure = exception; }
+        }
+
+        private void OnDestroy()
+        {
+            if (_runtimeWindow != null) Object.DestroyImmediate(_runtimeWindow);
         }
     }
 }

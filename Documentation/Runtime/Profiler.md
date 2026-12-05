@@ -4,7 +4,7 @@ Profiler 是包内独立模块，程序集为 `EasyFramework.Profiler`，命名�
 
 ## 配置与启动
 
-项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework > Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。通过 `FProfiler.Manager` 获取管理器，不再直接创建 ProfilerBehaviour 或遮罩单例。配置包括模块开关、输入遮罩开关、颜色和字号。
+项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework > Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。通过 `FProfiler.Manager` 获取管理器，不再直接创建 ProfilerBehaviour 或遮罩单例。性能面板收起时只运行摘要计数器，展开详情时才启动详细 Recorder，收起时释放它们。配置包括模块开关、输入遮罩开关、颜色和字号。
 
 `ProfilerSettings.autoInitialize` 默认关闭。运行时初始化回调仅在该值为 true 时启动管理器；为 false 时不会自动创建 Profiler 宿主、面板、Recorder 或日志订阅。性能面板的配置默认开启，该配置只在启动模块后生效。发布前应在 Project Settings 中明确设置是否自动启动诊断组件。
 
@@ -54,11 +54,13 @@ public static class ProfilerExample
 
 ## 数据与事件边界
 
-性能面板通过 ProfilerRecorder 收集内存、CPU 和渲染统计，FPS 保留原 FPSEx 实现。内存等普通指标在刷新时读取上一完整帧的 `LastValue`；渲染指标在 Game 相机完成渲染后读取 `CurrentValue` 并缓存，避免编辑器限帧时 Update 的空采样将渲染数据覆盖为 0。
+FPS 使用 `Time.realtimeSinceStartupAsDouble` 的单调时钟按约 1 秒累计周期计算，不受 `timeScale` 影响，并同时显示平均帧时间；CPU/GPU 帧时间通过 `FrameTimingManager` 采集，显示 Unity 最新提供的样本，因此可能比当前帧滞后。设备不支持或暂时没有 FrameTiming 时显示 `N/A`。`ProfilerRecorder` 的非渲染计数器每帧读取，渲染计数器在 Game 相机完成渲染后读取 `CurrentValue`，同帧多相机以该帧最后一次渲染快照为准。
 
-SRP 使用 `RenderPipelineManager.endContextRendering`，内置管线使用 `Camera.onPostRender`。按 0.5 秒间隔选取渲染帧，同帧后续相机继续覆盖累计值；没有新渲染时保留最近一次渲染快照，实际渲染采样为 0 时仍正常更新。普通指标和文本也按 0.5 秒刷新，不受 Time.timeScale 影响。初始化时缓存属性 getter / setter 委托，采样和格式化不再逐项反射访问或装箱；SRP 回调使用现有 Camera 列表，避免相机数组复制。
+SRP 使用 `RenderPipelineManager.endContextRendering`，内置管线使用 `Camera.onPostRender`。渲染回调逐帧采样；固定容量的预分配历史缓冲区统计最近 1 秒的最近值、平均值和峰值，缓冲区不随运行时间增长。面板文本仍每 0.5 秒刷新，采集频率与显示频率分离。采样器在初始化时缓存属性 getter/setter 委托，不在逐帧读取时反射或装箱。
 
-支持 Editor、Development Player 及非 Development Player，不依赖 UnityEditor.UnityStats。正式包初始化时依据计数器的 `AvailabilityNonDevelopment` 标记过滤不可用项；其他平台差异继续以 Recorder 有效性判断。不可用指标显示 `N/A`，不伪装成有效的 0。直接读取 long 属性时，可结合 `ProfilerRecorderEx.IsAvailable(nameof(ProfilerRecorderEx.DrawCallsCount))` 判断可用性；`FormatNumber` / `FormatByte` 也区分 0 和不可用。
+支持 Editor、Development Player 及非 Development Player，不依赖 `UnityEditor.UnityStats`。计数器不再按 Editor/Player 硬隐藏；正式包依据 `AvailabilityNonDevelopment` 标记过滤，其他平台按 Recorder 有效性判断。不可用指标显示 `N/A`，有效的 0 会显示为 0。直接读取 long 属性时，可结合 `ProfilerRecorderEx.IsAvailable(nameof(ProfilerRecorderEx.DrawCallsCount))` 判断可用性；`FormatNumber` / `FormatByte` 也区分 0 和不可用。
+
+内存计数器是 Unity Profiler 提供的运行时统计；总内存和 GC 使用量另保留模块启动后的采样峰值。`SystemInfo.systemMemorySize` 与 `graphicsMemorySize` 表示设备容量，不是进程当前占用。Android 详情面板额外每秒读取一次 `android.os.Debug.getPss()`，显示进程 PSS；其他平台标为 `N/A`。PSS 与 Unity 内存计数口径不同，不应相加。
 
 `Application.logMessageReceivedThreaded` 回调只向并发队列写入错误、断言和异常日志。ProfilerManager.Update 在 Unity 主线程消费队列、解析和去重 Shader 错误、更新错误面板，再派发 `OnShaderVariantError`；日志到界面与事件之间有帧延迟。原 ProfilerBehaviour 单例宿主已移除，功能组件只通过 Manager 协调。
 
@@ -66,8 +68,6 @@ OnShaderVariantError 参数为 ShaderVariantInfo，订阅者在主线程执行�
 
 ## 验证范围
 
-2026-11-05 在当前 EasyFramework.Unity2022 工程使用 Unity 2022.3.62f3 验证：完整 Edit Mode 271/271、Play Mode 133/133，均为 0 失败、0 跳过。新增真实相机与几何体渲染回归，覆盖不限帧、60 FPS、SRP 和内置双相机，避免只用内存计数器验证渲染指标。采样循环预热后连续执行 1,000 次普通/渲染读取组合，托管分配为 0 字节；该结果不包含文本生成，也不代表整块面板零分配。
-
-射线测试使用 EventSystem.RaycastAll 和合成 PointerEventData，不代表物理鼠标、真机触摸或 IMGUI 外观验收。Windows Mono Player 的 Development 与正式包已做独立渲染冒烟验证；Android 和 IL2CPP 尚未验收。
+此前的 Edit Mode、Play Mode 与 Windows Mono Player 结果是在本轮采样调度调整之前记录的，不覆盖逐帧历史窗口、FrameTimingManager、详情 Recorder 按需启停或 Android PSS。本轮通过 Unity 2022.3.62f3 命令行重新编译；没有运行测试或真机验证。Android、IL2CPP 及不同图形 API 的支持情况仍需在目标设备验证。
 
 源码：[FProfiler.cs](../../EasyFramework.Profiler/Runtime/FProfiler.cs)、[ProfilerManager.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerManager.cs)、[ProfilerSettings.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerSettings.cs)、[ProfilerGUIBehaviour.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerGUIBehaviour.cs)、[ProfilerRecorderEx.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerRecorder/ProfilerRecorderEx.cs)、[ProfilerProvider.cs](../../EasyFramework.Profiler/Editor/ProfilerProvider.cs)。

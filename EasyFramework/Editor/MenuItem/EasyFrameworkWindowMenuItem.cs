@@ -18,5 +18,8 @@ namespace EasyFramework.Editor
 
         [MenuItem("EasyFramework/Windows/AssetBundleWindow", priority = Priority + 200)]
         private static void AssetBundleWindow_Open() => AssetBundleWindow.Open();
+
+        [MenuItem("EasyFramework/Windows/RuntimeWindow", priority = Priority + 300)]
+        private static void RuntimeWindow_Open() => RuntimeWindow.Open();
     }
 }

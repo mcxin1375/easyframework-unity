@@ -23,7 +23,7 @@ public sealed class GameTick : IFrameworkTick
 
 ## 编辑器调试
 
-Project Settings > EasyFramework > . Debug 和 FBehaviour Inspector 只显示已创建的 ControllerManager、SceneLoader 和 SpriteLoader 的信息，不会为绘制面板创建这些模块或 FBehaviour。编辑模式下打开面板不会在场景中创建宿主；进入运行模式并由业务初始化对应模块后，面板显示其当前数据。
+[RuntimeWindow](../Editor/RuntimeWindow.md) 的 Debug 页和 FBehaviour Inspector 只显示已创建的 ControllerManager、SceneLoader 和 SpriteLoader 等信息，不会为绘制面板创建这些模块或 FBehaviour。RuntimeWindow 还包含 AssetBundle 与 AssetBundleLoader 页。编辑模式下打开窗口不会在场景中创建宿主；进入运行模式并由业务初始化对应模块后，窗口显示其当前数据。
 
 ## 销毁
 

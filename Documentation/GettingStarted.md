@@ -2,6 +2,8 @@
 
 从 UPM 安装开始，完成初始化、资源、窗口、Controller 与发布。示例与当前源码接口对应；资源和 Player 流程需要在你的 Unity 工程中配置并验证。
 
+最低支持版本为 Unity 2022.3.61f1。
+
 ## 1. 安装与导入示例
 
 Unity Package Manager 中选择 Add package from git URL：

@@ -67,7 +67,7 @@ namespace EasyFramework.Profiler
             Application.logMessageReceivedThreaded += Application_logMessageReceivedThreaded;
         }
 
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
             Interlocked.Exchange(ref _pendingLogs, null);
             Application.logMessageReceivedThreaded -= Application_logMessageReceivedThreaded;
