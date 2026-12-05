@@ -68,6 +68,6 @@ OnShaderVariantError 参数为 ShaderVariantInfo，订阅者在主线程执行�
 
 ## 验证范围
 
-此前的 Edit Mode、Play Mode 与 Windows Mono Player 结果是在本轮采样调度调整之前记录的，不覆盖逐帧历史窗口、FrameTimingManager、详情 Recorder 按需启停或 Android PSS。本轮通过 Unity 2022.3.62f3 命令行重新编译；没有运行测试或真机验证。Android、IL2CPP 及不同图形 API 的支持情况仍需在目标设备验证。
+此前的 Edit Mode、Play Mode 与 Windows Mono Player 结果是在采样调度调整之前记录的，不覆盖逐帧历史窗口、FrameTimingManager、详情 Recorder 按需启停或 Android PSS。1.0.4 在 Unity 2022.3.62f3 隔离工程中通过命令行运行了 6 项 ProfilerRecorder Edit Mode 测试；没有进行本次 Play Mode 或真机验证。Android、IL2CPP 及不同图形 API 的支持情况仍需在目标设备验证。
 
 源码：[FProfiler.cs](../../EasyFramework.Profiler/Runtime/FProfiler.cs)、[ProfilerManager.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerManager.cs)、[ProfilerSettings.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerSettings.cs)、[ProfilerGUIBehaviour.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerGUIBehaviour.cs)、[ProfilerRecorderEx.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerRecorder/ProfilerRecorderEx.cs)、[ProfilerProvider.cs](../../EasyFramework.Profiler/Editor/ProfilerProvider.cs)。

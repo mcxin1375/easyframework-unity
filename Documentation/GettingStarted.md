@@ -9,10 +9,12 @@
 Unity Package Manager 中选择 Add package from git URL：
 
 ```text
-https://github.com/mcxin1375/easyframework-unity.git
+https://github.com/mcxin1375/easyframework-unity.git#dev
 ```
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.3`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
+
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.4`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 当前程序集引用 TextMesh Pro 和 Universal RP，Profiler 也引用 URP。先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
@@ -100,7 +102,7 @@ public sealed class HelloWindow : Window
 
 ## 5. 应用配置与发布
 
-1. 通过 Create > EasyFramework > AppSettings 创建配置，设置公司、产品、App Name、包标识、版本、Build Index、DLC URL 和 App Version URL。
+1. 通过 Create > EasyFramework > AppSettings 创建配置，设置公司、产品、App Name、包标识、版本、Build Index、DLCBuilder URL 和 DLCVersion URL。
 2. 在 Project Settings > EasyFramework 的 App Settings 字段引用配置。
 3. 包内已提供默认 PlayerBuilder 选项，使用当前 Build Target 和 Build Settings 中启用的场景；需要自定义 `BuildPlayerOptions` 时，实现 `IPlayerBuilderOptions` 并设置比默认选项更靠前的 `Order`。
 4. `DLC_StreamingAssets` 模式下，DLCBuilder 的 `copyToStreamingAssets` 默认开启，会在构建时复制所选版本；`releaseVersion` 留空使用本次版本，也可手动执行 `DLCBuilder - CopyVersionToStreamingAssets`。
@@ -120,11 +122,11 @@ public static class GameBuild
 
 PlayerBuilder 只执行 Player 构建；`applyAppSettings` 默认启用，会在构建前同步 AppSettings。需要生成或更新资源时，先执行 AssetBuilder，再执行 PlayerBuilder。
 
-需要生成或更新资源时，先单独执行 `AssetBuilder.Instance.Execute()`，再运行 PlayerBuilder。StreamingAssets 复制在 DLCBuilder 中，默认关闭；只运行 PlayerBuilder 而未开启复制，不能保证资源进入底包。
+StreamingAssets 复制由 DLCBuilder 负责；只运行 PlayerBuilder 不会生成或复制 DLC。使用底包资源时，应先构建或手动复制所需版本，并确认结果。
 
 ## 当前边界
 
-DLC 独立分包下载暂不可用。使用 HybridCLR 时，需要安装并配置 HybridCLR 9.x；Player 端的自动下载与加载流程尚未实现。
+DLC 独立分包下载暂不可用。使用 HybridCLR 时，需要安装并配置 HybridCLR 9.x；Player 侧可从 DLC 读取配置和程序集，完整流程仍需在目标平台验证。
 
 当前没有 F.WorldManager，ECS 的包外入口尚不完整。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
 

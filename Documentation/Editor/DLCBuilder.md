@@ -14,18 +14,18 @@ DLCBuilder 将 AssetBundle 和 HybridCLRBuilder 输出整理成版本化 DLC，�
 | 字段 | 说明 |
 | --- | --- |
 | `maxCacheNum` | 历史版本缓存数量，默认 10 |
-| `buildName` | EDLCNameOptions.AppName 或 ToolVersion，默认后者 |
-| `buildMode` | `EDLCModeOptions.ResList`，基础资源清单模式 |
+| `dlcNameType` | `EDLCNameType.AppName` 或 `ToolVersion`，默认后者 |
+| `dlcModeOptions` | `EDLCModeOptions.ResList`，基础资源清单模式 |
 | `releaseVersion` | 要复制的版本，空值选最近一次构建 |
-| `copyToStreamingAssets` | 构建后自动复制，默认 true；旧字段 `copyVersionToStreamingAssets` 会迁移到此设置 |
+| `copyToStreamingAssets` | 构建后自动复制，默认 true |
 
-旧文档中的 buildNameType、buildOptions、EDLCMode 已不适用于当前配置。
+升级旧版时，`buildName`、`buildMode` 和 `copyVersionToStreamingAssets` 已分别改名为 `dlcNameType`、`dlcModeOptions` 和 `copyToStreamingAssets`；这些旧序列化字段没有自动迁移标记，请在设置页重新检查并保存。
 
 ## 构建与输出
 
 Utility 从非空的 `IDLCBuilderExtension.DataPath` 获取资源目录；AssetBundleBuilder 和启用的 HybridCLRBuilder 都通过该接口提供输出。Utility 收集各目录顶层文件，在暂存目录生成哈希资源、DLCVersionInfo.json、DLCVersion.json 和 DLCBuilderVersion.json，校验后再提交版本目录、LatestVersion.json 和历史列表。配置的源目录缺失、不可读文件、复制或校验失败都会抛异常，停止父构建链。
 
-版本目录位于 DLCBuilder.ProjectPlatformPath 下。基础资源位于 `DLC` 子目录，每个文件以 MD5 重命名，索引保存原名、哈希名与长度。目录名默认来自工具版本 buildIndex；AppName 为空时回退到 buildIndex。`EDLCModeOptions.ResList` 是代码中的模式名，发布目录仍使用 `DLC`，以保持已有版本 URL 不变。
+版本目录位于 DLCBuilder.ProjectPlatformPath 下。基础资源位于 `ResList` 子目录，每个文件以 MD5 重命名，索引保存原名、哈希名与长度。目录名默认来自工具版本 buildIndex；AppName 为空时回退到 buildIndex。旧版使用 `DLC` 子目录，新版不会自动读取旧路径；发布新版本或使用历史版本前，应按新结构重建或迁移并验证资源目录。
 
 DLC 独立分包下载暂不可用，不能将基础版本构建等同于完整分包能力。
 
@@ -33,9 +33,9 @@ DLC 独立分包下载暂不可用，不能将基础版本构建等同于完整�
 
 ## 复制到 StreamingAssets
 
-`copyToStreamingAssets` 为 true 时，Utility 在本次 DLC 发布中一起准备 releaseVersion 对应的底包；空值选择本次构建。新设置默认为 true，旧的 `copyVersionToStreamingAssets` 序列化值会保留。手动菜单也使用相同校验与暂存复制逻辑，并刷新 AssetDatabase。
+`copyToStreamingAssets` 为 true 时，Utility 在本次 DLC 发布中一起准备 releaseVersion 对应的底包；空值选择本次构建。新设置默认为 true，旧的 `copyVersionToStreamingAssets` 序列化值不会自动迁移。手动菜单也使用相同校验与暂存复制逻辑，并刷新 AssetDatabase。
 
-复制目标为 EasyFrameworkSettings.StreamingAssetsDLCPath，默认 StreamingAssets/DLC。先验证版本元数据、清单 UID、每个文件的长度和 MD5，将所需文件平铺到暂存目录并复核，再替换目标。无效版本或复制失败会保留原底包，构建明确失败。DLC Utility 将本次版本目录、LatestVersion、历史列表、历史裁剪和自动复制的底包作为同一组文件显式替换；替换中失败仅恢复本组产物。Utility 已经成功返回后，后续工具或 After 回调失败不撤销已完成发布。使用 DLC_StreamingAssets 的 Player 发布前需要完成此步骤。PlayerBuilder 不会自动运行 AssetBuilder，可在 DLCBuilder 中开启自动复制。
+复制目标为 EasyFrameworkSettings.StreamingAssetsDLCPath，固定为 StreamingAssets/ResList。先验证版本元数据、清单 UID、每个文件的长度和 MD5，将所需文件平铺到暂存目录并复核，再替换目标。无效版本或复制失败会保留原底包，构建明确失败。DLC Utility 将本次版本目录、LatestVersion、历史列表、历史裁剪和自动复制的底包作为同一组文件显式替换；替换中失败仅恢复本组产物。Utility 已经成功返回后，后续工具或 After 回调失败不撤销已完成发布。使用 DLC_StreamingAssets 的 Player 发布前需要完成此步骤。PlayerBuilder 不会自动运行 AssetBuilder，可在 DLCBuilder 中开启自动复制。
 
 ## 扩展
 

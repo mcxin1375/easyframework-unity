@@ -8,9 +8,9 @@
 
 | 菜单 | 作用 |
 | --- | --- |
-| `EasyFramework/Tools/HybridCLRBuilder - Execute` | 打包当前已生成的输出 |
+| `EasyFramework/Tools/HybridCLRBuilder - Execute` | 运行 `GenerateAll` 并打包输出 |
 
-AssetBuilder 事件的 Before 阶段运行一次 `GenerateAll`，随后 Builder 打包输出。独立菜单只执行 Builder。执行前应启用 HybridCLR 并确认 Build Target。
+通过 AssetBuilder 或独立菜单执行时，Builder 的 Before 阶段都会运行一次 `GenerateAll`，随后打包输出。执行前应启用 HybridCLR 并确认 Build Target。
 
 ## 配置
 

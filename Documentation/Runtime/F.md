@@ -24,7 +24,7 @@ public sealed class GameController : Controller<GameController>
 
 在进入业务流程前等待 `F.InitializeAsync()`，再使用资源、窗口或 DLC。当前源码没有 `F.Initialize()`。
 
-初始化依次创建配置并设置日志级别，创建 Window、Sprite、Shader、Scene、Audio 模块，再等待 DLCManager 和 AssetBundleLoader 初始化。`F.Behaviour` 由使用它的模块按需创建，不是这里显式创建的独立步骤。
+初始化依次等待 DLCManager 和 AssetBundleLoader 初始化。配置与其他模块通过各自的入口按需创建；`F.Behaviour` 由使用它的模块按需创建。
 
 框架不会自动调用 `F.InitializeAsync()`；Unity 启动回调只设置日志级别。业务必须在使用依赖初始化的模块前主动等待 `await F.InitializeAsync()`。初始化只使用 ETask，每次调用返回各自独立、单次消费的 ETask；成功后重复调用直接完成。请在 Unity 主线程调用初始化入口。
 
@@ -42,7 +42,6 @@ public sealed class GameController : Controller<GameController>
 | `F.Event` | 同步派发与异步逐个等待事件 | [Event](Event.md) / [异步事件](AsyncEvent.md) |
 | `F.ResLoader` | 资源加载与持有关系 | [ResLoader](ResLoader.md) |
 | `F.DLCManager` | 版本与文件下载 | [DLCManager](DLCManager.md) |
-| `F.HttpManager` | HTTP 文本与文件下载 | [HttpManager](HttpManager.md) |
 | `F.WindowManager` | 窗口、层级与生命周期 | [WindowManager](WindowManager.md) |
 | `F.SpriteLoader` | SpriteAtlas 与 Sprite | [SpriteLoader](SpriteLoader.md) |
 | `F.ShaderLoader` | Shader 资源 | [ShaderLoader](ShaderLoader.md) |

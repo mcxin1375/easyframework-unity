@@ -14,13 +14,15 @@
 
 `UpdateAsync` 返回 `IDLCManager.EResult`：`Success`、`InitVersionError` 或 `DLCUpdaterError`。初始化阶段会先等待 DLC 管理器完成，再初始化 AssetBundle loader；业务资源加载应位于 `await F.InitializeAsync()` 之后。
 
+升级旧版时，DLCBuilder 的版本目录和 StreamingAssets 底包目录均从 `DLC` 改为 `ResList`。应重新构建并发布资源，或将需要保留的历史版本按新目录结构迁移并验证；旧底包也需重新复制。详见 [DLCBuilder](../Editor/DLCBuilder.md)。
+
 ## 缓存与版本切换
 
 资源文件使用 DLCBuilder 生成的 MD5 文件名。`Exists` 同时校验文件存在、清单长度与内容 MD5；未知资源、残缺文件或内容损坏均返回 false。`GetFilePath` 只查询当前清单中的目标路径，不保证文件已经下载。
 
 按需下载与批量更新共用文件请求，相同目标文件的并发请求只下载一次，并遵循 `downloadParallel` 上限。内容下载到同目录临时文件，校验通过后替换目标；失败不覆盖原文件，也不会把半包标记为可用。下载失败返回 false 或空路径，可再次调用重试。
 
-在 `DLC_CDN` 模式下，缺失资源从当前版本 CDN 下载；在 `DLC_StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（默认 `StreamingAssets/DLC`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
+在 `DLC_CDN` 模式下，缺失资源从当前版本 CDN 下载；在 `DLC_StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
 
 新清单须通过 UID、资源名、文件名和长度校验，并成功保存后才替换内存中的版本；下载、解析或保存失败时保留旧清单及其资源服务器地址。更新失败仍返回错误，不会把旧清单的存在当作新版本更新成功。切换版本后路径直接来自当前清单，不保留上个版本的路径缓存。
 

@@ -65,7 +65,7 @@ F.ResLoader.Unload("Cube");
 发布配置使用 `AppSettings`：
 
 1. 在 Project 窗口右键选择 `Create > EasyFramework > AppSettings` 创建配置对象。
-2. 配置应用名称、公司名称、产品名称、Bundle Identifier、版本号、Build Index、DLC URL 和 App Version URL。
+2. 配置应用名称、公司名称、产品名称、Bundle Identifier、版本号、Build Index、DLCBuilder URL 和 DLCVersion URL。
 3. 在 `Project Settings > EasyFramework` 的 `App Settings` 字段中引用该对象。
 
 Runtime 和 Editor 工具通过 `EasyFrameworkSettings.AppSettings` 读取发布配置。

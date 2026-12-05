@@ -1,6 +1,6 @@
 # EasyFramework for Unity
 
-EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.3`。
+EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.4`。
 
 [核心能力](#核心能力) · [快速开始](#快速开始) · [文档索引](#文档索引) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
@@ -54,8 +54,10 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 当前程序集引用 TextMesh Pro 和 Universal RP；UI 功能需要 Unity UI。请先在目标工程中准备这些依赖，再通过 Unity Package Manager 的 **Add package from git URL** 安装：
 
 ```text
-https://github.com/mcxin1375/easyframework-unity.git
+https://github.com/mcxin1375/easyframework-unity.git#dev
 ```
+
+此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
 HybridCLR 是可选集成，安装 HybridCLR 9.x 后会自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。HybridCLR 8.x 及更早版本不兼容。完整步骤与限制见 [安装前提](Documentation/GettingStarted.md)。
 
@@ -137,7 +139,7 @@ PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBu
 | 入门与示例     | [快速开始](Documentation/GettingStarted.md) · [示例说明](Documentation/Examples.md)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 框架基础      | [F](Documentation/Runtime/F.md) · [ETask](Documentation/Runtime/ETask.md) · [Settings](Documentation/Runtime/EasyFrameworkSettings.md) · [Behaviour](Documentation/Runtime/FBehaviour.md)                                                                                                                                                                                                                                                                                                                         |
 | 业务组织      | [Controller](Documentation/Runtime/ControllerManager.md) · [同步事件](Documentation/Runtime/Event.md) · [异步事件](Documentation/Runtime/AsyncEvent.md)                                                                                                                                                                                                                                                                                                                                                                   |
-| 资源与内容     | [ResLoader](Documentation/Runtime/ResLoader.md) · [DLCManager](Documentation/Runtime/DLCManager.md) · [HttpManager](Documentation/Runtime/HttpManager.md)                                                                                                                                                                                                                                                                                                                                                         |
+| 资源与内容     | [ResLoader](Documentation/Runtime/ResLoader.md) · [DLCManager](Documentation/Runtime/DLCManager.md)                                                                                                                                                                                                                                                                                                                                                         |
 | UI 与表现    | [WindowManager](Documentation/Runtime/WindowManager.md) · [SceneLoader](Documentation/Runtime/SceneLoader.md) · [SpriteLoader](Documentation/Runtime/SpriteLoader.md) · [ShaderLoader](Documentation/Runtime/ShaderLoader.md)                                                                                                                                                                                                                                                                                     |
 | 常用模块      | [InputManager](Documentation/Runtime/InputManager.md) · [PoolManager](Documentation/Runtime/PoolManager.md) · [AudioPlayer](Documentation/Runtime/AudioPlayer.md)                                                                                                                                                                                                                                                                                                                                                 |
 | 集成与诊断     | [HybridCLRManager](Documentation/Runtime/HybridCLRManager.md) · [Profiler](Documentation/Runtime/Profiler.md) · [ECS 当前边界](Documentation/Runtime/WorldManager.md)                                                                                                                                                                                                                                                                                                                                                 |
@@ -146,11 +148,11 @@ PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBu
 ## 接入边界
 
 - DLC 已提供基础版本和文件下载，**独立分包下载暂不可用**。
-- HybridCLR 是可选集成。Player 侧部分下载、加载路径依赖项目配置或后续接入，不应视为安装后即可独立工作的完整热更新方案。
+- HybridCLR 是可选集成。构建、下载与加载依赖项目配置，完整热更新流程需要在目标平台验证。
 - ECS 类型仍保留，但当前没有公开的 `WorldManager` / `F.WorldManager`，`FWorld` 构造函数为 `internal`。业务接入前请先阅读 [ECS 文档](Documentation/Runtime/WorldManager.md)。
 - Controller 支持管理器帧分发与 `ExitAllAsync()`；不同进入、退出入口的事件行为和异常处理见 [Controller 文档](Documentation/Runtime/ControllerManager.md)。
 
-Profiler 的历史验证记录包括 Edit Mode 271/271、Play Mode 133/133，以及 Windows Mono Development / 正式包最小场景冒烟；这不代表完整业务 Player、Android / IL2CPP 或真机验收。验证条件见 [Profiler 文档](Documentation/Runtime/Profiler.md)。
+Profiler 的采样与显示需要在目标 Unity Player 和设备上验证；已有验证的范围与限制见 [Profiler 文档](Documentation/Runtime/Profiler.md)。
 
 ## 包内结构
 
@@ -158,6 +160,7 @@ Profiler 的历史验证记录包括 Edit Mode 271/271、Play Mode 133/133，以
 EasyFramework/Runtime/   运行时核心与模块
 EasyFramework/Editor/    编辑器工具与构建流程
 EasyFramework.Profiler/  独立性能诊断模块
+EasyFramework.HybridCLR/ 可选 HybridCLR 运行时与编辑器集成
 Documentation/Runtime/  Runtime 模块文档
 Documentation/Editor/   Editor 工具文档
 Samples~/Runtime/       Runtime 示例

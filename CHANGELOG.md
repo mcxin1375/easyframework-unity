@@ -2,18 +2,34 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-06
+
+### 新增
+
+- 新增 ExcelImporter，可在 Project Settings 中编辑 Excel 导出工具的 JSON 配置，先导出到临时目录，再更新生成文件。
+- 新增 CIBuilder，可按配置顺序执行导入、资源和 Player 构建工具。
+- 新增 RuntimeWindow，集中查看运行时 Debug、AssetBundle 和 AssetBundleLoader 信息。
+- PlayerBuilder 新增独立的 Android Gradle 工程导出接口和菜单。
+
 ### 变更
 
-- 安装菜单从 `Install > Tools` 移至 `EasyFramework > Editor > Install Tools`，并将安装逻辑整合到 `EasyFrameworkEditorMenuItem`。
-- HybridCLRBuilder 恢复 ToolBase 与 AssetBuilder 事件集成，并生成运行时 HybridCLRLoadConfig。
-- CIBuilder 根据 CIBuilderSettings 按顺序执行启用的 Editor 工具。
-- 新增 CIBuilderProvider，在 Project Settings 中绑定和保存 CIBuilderSettings。
-- PlayerBuilder 新增独立的 Android Gradle 工程导出接口和菜单，并移除 PlayerBuilderSettings 的导出及启用开关。
-- PlayerBuilder 配置接口调整为 `IPlayerBuilderOptions` 与 `IPlayerBuilderReport`，示例已同步更新。
-- PlayerBuilder 使用包内默认选项资产；项目自定义选项按 Order 升序优先覆盖默认配置。
-- DLCBuilder 保留 `DLC` 发布目录以兼容现有 URL，并迁移旧的自动复制设置；`DLC_StreamingAssets` 下的 DLC 文件可从包内读取。
-- HybridCLR 运行时入口调整为 `FHybridCLR.Manager`，入口设置并入 HybridCLRBuilderSettings；EasyFrameworkSettings 不再提供无效的自动初始化字段。
-- DLC 基础模式 API 名称为 `EDLCModeOptions.ResList`，旧的 `DLC` 枚举名仍可编译使用。
+- HybridCLR 运行时和编辑器集成拆分为可选程序集，入口调整为 `FHybridCLR.Manager`；Builder 生成 `HybridCLRLoadConfig.json`，并通过 DLCBuilder 收集热更新输出。
+- PlayerBuilder 使用 `IPlayerBuilderOptions`、`IPlayerBuilderReport` 和包内默认选项资产；项目可通过 `Order` 覆盖默认选项。
+- 安装工具菜单调整为 `EasyFramework > Editor > Install Tools~`，已有工具目录会跳过。
+- DLC 基础模式改名为 `EDLCModeOptions.ResList`；版本资源目录和 StreamingAssets 底包目录均改为 `ResList`。
+- Profiler 使用 `FProfiler.Manager` 入口，收起性能面板时释放详情 Recorder，并调整采样、统计与设备信息显示。
+- `F.InitializeAsync()` 只等待 DLCManager 和 AssetBundleLoader 初始化；其他模块按需创建。
+- 移除 `F.HttpManager`、`IHttpManager` 和 `UnzipManager`。
+- UPM 包版本更新至 `1.0.4`。
+
+### 升级提示
+
+- 项目使用 HybridCLR 时需安装并配置 9.x，8.x 及更早版本不兼容；业务程序集引用 `EasyFramework.HybridCLR`，并将旧入口迁移至 `FHybridCLR.Manager`。
+- 将 `IAppSettings.CdnURL` 和 `AppVersionURL` 的实现及调用改为 `DLCBuilderUrl` 和 `DLCVersionUrl`。旧 AppSettings 的 `dlcURL`、`appVersionURL` 序列化字段没有自动迁移标记，需重新填写 URL。
+- 将 `EDLCModeOptions.DLC` 改为 `ResList`。旧版使用 `DLC` 目录，新版使用 `ResList`：请重新构建并发布资源、重新复制底包；需要使用旧历史版本时，还须按新目录结构迁移并验证。
+- DLCBuilder 的 `buildName`、`buildMode` 和 `copyVersionToStreamingAssets` 已改名，新字段没有旧值自动迁移标记；请重新检查 `dlcNameType`、`dlcModeOptions` 和 `copyToStreamingAssets`。新的自动复制默认开启。
+- 将 PlayerBuilder 的 `IPlayerBuilderSettings` 和 `IPlayerBuilderExtension` 实现分别迁移至 `IPlayerBuilderOptions` 和 `IPlayerBuilderReport`。PlayerBuilder 不再自动构建资源，需要时先执行 AssetBuilder；独立 Gradle 导出不执行 ToolBase 扩展阶段。
+- 框架不再自动调用 `F.InitializeAsync()`，使用依赖初始化的功能前需主动等待该调用；移除的 HTTP 和解压模块需由业务改用其他实现。
 
 ## [1.0.3] - 2026-12-03
 
