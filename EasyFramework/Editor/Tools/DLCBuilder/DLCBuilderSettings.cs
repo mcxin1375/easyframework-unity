@@ -5,11 +5,10 @@
 //----------------------------------------------------------------*/
 
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace EasyFramework.Editor
 {
-    public enum EDLCNameOptions
+    public enum EDLCNameType
     {
         AppName,
         ToolVersion
@@ -23,13 +22,12 @@ namespace EasyFramework.Editor
         /// </summary>
         public int maxCacheNum = 10;
 
-        public EDLCNameOptions buildName = EDLCNameOptions.ToolVersion;
+        public EDLCNameType dlcNameType = EDLCNameType.ToolVersion;
         /// <summary>
         /// DLC 打包模式，支持多选
         /// </summary>
-        public EDLCModeOptions buildMode = EDLCModeOptions.ResList;
+        public EDLCModeOptions dlcModeOptions = EDLCModeOptions.ResList;
 
-        [FormerlySerializedAs("copyVersionToStreamingAssets")]
         public bool copyToStreamingAssets = true;
         
         [Header("指定DLC版本发布，为空自动选择最近一次打包")]

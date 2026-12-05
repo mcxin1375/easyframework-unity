@@ -123,6 +123,5 @@ namespace EasyFramework
             filePath = DLCUpdater.Instance.GetFilePath(resName);
             return DLCUpdater.Instance.DownloadAsync(resName);
         }
-        public ETask<string> DownloadAndReturnFileAsync(string resName) => DLCUpdater.Instance.DownloadAndReturnFileAsync(resName);
     }
 }

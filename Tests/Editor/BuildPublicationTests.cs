@@ -40,8 +40,8 @@ namespace EasyFramework.Tests
             DLCBuilder.Instance.Version.buildIndex = 501;
             DLCBuilder.Instance.Version.dateTime = DateTime.Now.ToFileTime();
             var settings = DLCBuilderSettings.Instance;
-            settings.buildName = EDLCNameOptions.ToolVersion;
-            settings.buildMode = EDLCModeOptions.ResList;
+            settings.dlcNameType = EDLCNameType.ToolVersion;
+            settings.dlcModeOptions = EDLCModeOptions.ResList;
             settings.maxCacheNum = 10;
             settings.releaseVersion = null;
             settings.copyToStreamingAssets = false;

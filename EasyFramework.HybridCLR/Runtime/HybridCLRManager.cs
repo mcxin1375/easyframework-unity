@@ -28,8 +28,8 @@ namespace EasyFramework.HybridCLR
 
                 foreach (var assemblyName in Config.stripDlls)
                 {
-                    var path = await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}{FileExtension}");
-                    if (string.IsNullOrEmpty(path)) return IHybridCLRManager.EResult.DownloadError;
+                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out var path))
+                        return IHybridCLRManager.EResult.DownloadError;
                     HybridCLRHelper.LoadMetaData(path);
                 }
 
@@ -70,15 +70,15 @@ namespace EasyFramework.HybridCLR
 
                 foreach (var assemblyName in Config.stripDlls)
                 {
-                    if (string.IsNullOrEmpty(await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}{FileExtension}")))
+                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out _))
                         return false;
                 }
 
                 foreach (var assemblyName in Config.loadDlls)
                 {
-                    if (string.IsNullOrEmpty(await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}{FileExtension}")))
+                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out _))
                         return false;
-                    await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}.pdb{FileExtension}");
+                    await F.DLCManager.DownloadAsync($"{assemblyName}.pdb{FileExtension}", out _);
                 }
 
                 return true;
@@ -97,9 +97,9 @@ namespace EasyFramework.HybridCLR
             var loaded = _loadAssemblies.FirstOrDefault(assembly => assembly.GetName().Name == assemblyName);
             if (loaded != null) return loaded;
 
-            var dllPath = await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}{FileExtension}");
-            if (string.IsNullOrEmpty(dllPath)) return null;
-            var pdbPath = await F.DLCManager.DownloadAndReturnFileAsync($"{assemblyName}.pdb{FileExtension}");
+            if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out var dllPath)) return null;
+            var pdbDownloaded = await F.DLCManager.DownloadAsync($"{assemblyName}.pdb{FileExtension}", out var pdbPath);
+            if (!pdbDownloaded) pdbPath = string.Empty;
             loaded = HybridCLRHelper.LoadDll(dllPath, pdbPath);
             _loadAssemblies.Add(loaded);
             return loaded;
@@ -110,8 +110,7 @@ namespace EasyFramework.HybridCLR
 
         private static async ETask<HybridCLRLoadConfig> LoadConfigAsync()
         {
-            var path = await F.DLCManager.DownloadAndReturnFileAsync(HybridCLRLoadConfig.FileName);
-            if (string.IsNullOrEmpty(path)) return null;
+            if (!await F.DLCManager.DownloadAsync(HybridCLRLoadConfig.FileName, out var path)) return null;
 
             var config = ConfigHelper.LoadFromText<HybridCLRLoadConfig>(File.ReadAllText(path));
             if (config == null) return null;

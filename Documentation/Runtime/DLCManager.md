@@ -10,8 +10,7 @@
 | `GetFilePath(string resName)` | 查询资源本地文件路径 |
 | `Exists(string resName)` | 判断本地资源是否存在 |
 | `DownloadAsync(string resName)` | 下载指定资源并返回成功状态 |
-| `DownloadAsync(string resName, out string filePath)` | 下载并输出文件路径 |
-| `DownloadAndReturnFileAsync(string resName)` | 获取资源并返回本地文件路径 |
+| `DownloadAsync(string resName, out string filePath)` | 下载资源，检查返回状态后使用输出的本地文件路径 |
 
 `UpdateAsync` 返回 `IDLCManager.EResult`：`Success`、`InitVersionError` 或 `DLCUpdaterError`。初始化阶段会先等待 DLC 管理器完成，再初始化 AssetBundle loader；业务资源加载应位于 `await F.InitializeAsync()` 之后。
 

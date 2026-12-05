@@ -17,10 +17,5 @@ namespace EasyFramework
         /// 基础模式
         /// </summary>
         ResList = 1,
-
-        [Obsolete("Use ResList.")]
-        DLC = ResList,
-        
-        // DLCZip = 2,
     }
 }

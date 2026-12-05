@@ -31,8 +31,11 @@ namespace EasyFramework.Samples.Modules
         public static ETask<bool> DownloadAsync(string resourceName, out string filePath)
             => F.DLCManager.DownloadAsync(resourceName, out filePath);
 
-        public static ETask<string> DownloadAndGetPathAsync(string resourceName)
-            => F.DLCManager.DownloadAndReturnFileAsync(resourceName);
+        public static async ETask<string> DownloadAndGetPathAsync(string resourceName)
+        {
+            bool downloaded = await F.DLCManager.DownloadAsync(resourceName, out var filePath);
+            return downloaded ? filePath : string.Empty;
+        }
 
         public static async ETask<string> EnsureFileAsync(string resourceName)
         {

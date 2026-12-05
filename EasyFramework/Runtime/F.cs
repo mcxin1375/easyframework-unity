@@ -18,7 +18,6 @@ namespace EasyFramework
         
         public static Event Event => Event.Instance;
         public static IDLCManager DLCManager => EasyFramework.DLCManager.Instance;
-        public static IHttpManager HttpManager => EasyFramework.HttpManager.Instance;
         public static IWindowManager WindowManager => EasyFramework.WindowManager.Instance;
         
         public static ISpriteLoader SpriteLoader => EasyFramework.SpriteLoader.Instance;

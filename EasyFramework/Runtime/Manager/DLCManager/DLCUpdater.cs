@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine.Networking;
@@ -249,6 +250,6 @@ namespace EasyFramework
             return request != null && request.result == UnityWebRequest.Result.Success ? request.downloadHandler.text : null;
         }
 
-        protected virtual ETask<bool> DownloadFileAsync(string url, string file) => F.HttpManager.DownloadAsync(url, file);
+        protected virtual ETask<bool> DownloadFileAsync(string url, string file) => Singleton<HttpClient>.Instance.DownloadAsync(url, file);
     }
 }

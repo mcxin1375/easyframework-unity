@@ -57,7 +57,7 @@ namespace EasyFramework.Editor
                 dlcVersion.versionName = versionName;
                 dlcVersion.versionUid = Guid.NewGuid().ToString();
 
-                if ((settings.buildMode & EDLCModeOptions.ResList) > 0)
+                if ((settings.dlcModeOptions & EDLCModeOptions.ResList) > 0)
                 {
                     BuildDLCContents(Path.Combine(outputDir, DLCHelper.ResListDirectoryName), sourceDirs, out dlcVersion.dlcVersionInfoUid);
                 }
@@ -270,9 +270,9 @@ namespace EasyFramework.Editor
         private static string GetBuildVersionNameId()
         {
             var settings = DLCBuilderSettings.Instance;
-            switch (settings.buildName)
+            switch (settings.dlcNameType)
             {
-                case EDLCNameOptions.AppName:
+                case EDLCNameType.AppName:
                     if (!EasyFrameworkSettings.AppSettings.AppName.IsNullOrEmpty())
                         return EasyFrameworkSettings.AppSettings.AppName;
                     break;

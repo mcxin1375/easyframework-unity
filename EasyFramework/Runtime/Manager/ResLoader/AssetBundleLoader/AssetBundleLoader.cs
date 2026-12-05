@@ -48,14 +48,6 @@ namespace EasyFramework
                 throw new InvalidDataException($"Invalid resource manifest: {AssetBundleManifest.FileName}");
             }
             
-            // var manifestFile = await F.DLCManager.DownloadAndReturnFileAsync(AssetBundleManifest.FileName);
-            // Manifest = ConfigHelper.Load<AssetBundleManifest>(manifestFile);
-            // if (Manifest == null)
-            // {
-            //     FDebug.LogError($"manifestFile: {manifestFile}, path is not found!");
-            //     return;
-            // }
-
             _keyDict.Clear();
             _abDict.Clear();
             foreach (var abName in manifest.abNames)
@@ -95,7 +87,7 @@ namespace EasyFramework
                     var uwr = await ETask.UnityWebRequest(file);
                     return uwr.downloadHandler.text;
                 case EResLoaderMode.DLC_CDN:
-                    var dlcFile = await F.DLCManager.DownloadAndReturnFileAsync(fileName);
+                    if (!await F.DLCManager.DownloadAsync(resName, out var dlcFile)) return string.Empty;
                     FDebug.Log(dlcFile);
                     return File.ReadAllText(dlcFile);
             }

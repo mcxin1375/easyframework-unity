@@ -16,7 +16,6 @@ namespace EasyFramework
         bool Exists(string resName);
         ETask<bool> DownloadAsync(string resName);
         ETask<bool> DownloadAsync(string resName, out string filePath);
-        ETask<string> DownloadAndReturnFileAsync(string resName);
         
         public enum EResult
         {
