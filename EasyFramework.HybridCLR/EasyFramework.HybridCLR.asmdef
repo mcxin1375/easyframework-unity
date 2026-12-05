@@ -5,13 +5,13 @@
         "GUID:13ba8ce62aa80c74598530029cb2d649"
     ],
     "defineConstraints": [
-        "EF_HYBRIDCLR"
+        "HYBRIDCLR_PRESENT"
     ],
     "versionDefines": [
         {
             "name": "com.code-philosophy.hybridclr",
             "expression": "",
-            "define": "EF_HYBRIDCLR"
+            "define": "HYBRIDCLR_PRESENT"
         }
     ]
 }

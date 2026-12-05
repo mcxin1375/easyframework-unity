@@ -4,7 +4,6 @@
 // describe:
 //----------------------------------------------------------------*/
 
-using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 
@@ -13,17 +12,11 @@ namespace EasyFramework.Editor
     public class PlayerBuilderPreExtension : IToolEvent<PlayerBuilder>
     {
         int IToolExtension.Order => PlayerBuilder.Instance.Order - 100;
-        public void OnExecuteBefore()
-        {
-            var settings = PlayerBuilderSettings.Instance;
-            if (settings.assetBuilder)
-                AssetBuilder.Instance.Execute();
-        }
 
         void IToolEvent<PlayerBuilder>.OnExecute()
         {
             var settings = PlayerBuilderSettings.Instance;
-            if (!settings.preSettingsEnabled) return;
+            if (!settings.applyAppSettings) return;
 
             var appSettings = EasyFrameworkSettings.AppSettings;
             if (appSettings == null) return;
@@ -50,7 +43,6 @@ namespace EasyFramework.Editor
                     }
 
                     PlayerSettings.Android.bundleVersionCode = bundleVersionCode;
-                    EditorUserBuildSettings.exportAsGoogleAndroidProject = settings.exportAsGoogleAndroidProject;
                     break;
             }
         }

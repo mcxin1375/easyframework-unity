@@ -1,12 +1,11 @@
 # F.Settings
 
-`F.Settings` 的类型是 `EasyFrameworkSettings`，来源于 `EasyFramework/Runtime/ProjectSettings/EasyFrameworkSettings.cs`。它集中保存框架初始化、资源、DLC、HTTP、UI 和调试参数。HybridCLR 入口参数由独立的 [HybridCLRSettings](HybridCLRManager.md#入口配置) 保存。
+`F.Settings` 的类型是 `EasyFrameworkSettings`，来源于 `EasyFramework/Runtime/ProjectSettings/EasyFrameworkSettings.cs`。它集中保存资源、DLC、HTTP、UI 和调试参数。HybridCLR 的入口与加载参数由 [HybridCLRBuilderSettings](../Editor/HybridCLRBuilder.md#配置) 保存，并由 Builder 生成运行时配置。
 
 ## 常用配置
 
 | 配置 | 作用 |
 | --- | --- |
-| `autoInitialize` | 是否由 Unity 回调自动发起初始化，默认 false；业务仍应 await 初始化 |
 | `appSettings` | 应用级设置来源，包含 CDN 等项目配置 |
 | `abSuffix` | AssetBundle 文件后缀，默认 `.ab` |
 | `resLoaderEditorMode` | Editor 中是否使用编辑器资源桥接，默认 true |

@@ -14,7 +14,7 @@ namespace EasyFramework.Editor
         private static T[] _instances;
         public static T[] Instances => _instances ?? GetObjects();
 
-        private static readonly List<T> _tmpList = new(); 
+        private static readonly List<T> TMPList = new();
         
         public static T[] GetObjects(bool forceRefresh = false)
         {
@@ -24,19 +24,19 @@ namespace EasyFramework.Editor
 
         public static void Refresh()
         {
-            _tmpList.Clear();
+            TMPList.Clear();
 
             foreach (var obj in ToolExtensionObjectPool.GetInstanceObjects<T>())
             {
-                _tmpList.Add((T)obj);
+                TMPList.Add((T)obj);
             }
 
             foreach (var obj in ToolExtensionObjectPool.GetScriptableObjects<T>(true))
             {
-                _tmpList.Add((T)obj);
+                TMPList.Add((T)obj);
             }
 
-            _instances = _tmpList.OrderBy(item => item.Order).ToArray();
+            _instances = TMPList.OrderBy(item => item.Order).ToArray();
         }
     }
 }

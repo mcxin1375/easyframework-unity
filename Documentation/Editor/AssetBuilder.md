@@ -12,7 +12,7 @@
 
 ```text
 AssetBuilder
-  -> HybridCLRBuilder（启用 EF_HYBRIDCLR 时）
+  -> HybridCLRBuilder（安装 HybridCLR 时）
   -> AssetBundleBuilder
   -> DLCBuilder
 ```

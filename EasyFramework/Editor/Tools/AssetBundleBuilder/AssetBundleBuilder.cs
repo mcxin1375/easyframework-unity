@@ -29,10 +29,12 @@ namespace EasyFramework.Editor
         AssetBundleBuildInfo[] BuildInfos => null;
     }
     
-    public class AssetBundleBuilder : ToolBase<AssetBundleBuilder>, IToolEvent<AssetBuilder>
+    public class AssetBundleBuilder : ToolBase<AssetBundleBuilder>, IToolEvent<AssetBuilder>, IDLCBuilderExtension
     {
         public override int Order => ToolOrder.AssetBundleBuilder;
         
+        public string DataPath => ProjectPlatformPath;
+
         public IAssetBundleBuilderSettings[] ToolSettings => ToolExtension<IAssetBundleBuilderSettings>.Instances;
 
         protected override void OnSelfExecute() => AssetBundleBuilderUtility.BuildBySettings(ProjectPlatformPath);

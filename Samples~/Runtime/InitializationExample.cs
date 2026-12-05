@@ -14,7 +14,7 @@ namespace EasyFramework.Samples.Modules
         public static void LogSettings()
         {
             var settings = F.Settings;
-            Debug.Log($"Auto={settings.autoInitialize}, App={settings.appSettings}, AB={settings.abSuffix}, " +
+            Debug.Log($"App={settings.appSettings}, AB={settings.abSuffix}, " +
                 $"EditorResources={settings.resLoaderEditorMode}, ResourceMode={settings.resLoaderMode}");
             Debug.Log($"Data={settings.DataPath}, Config={settings.ConfigPath}, DLC={settings.DLCPath}, " +
                 $"Download={settings.DownloadPath}, Temp={settings.DownloadTempPath}, StreamingAssets={settings.StreamingAssetsDLCPath}");

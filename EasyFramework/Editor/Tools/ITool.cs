@@ -15,16 +15,4 @@ namespace EasyFramework.Editor
         void Refresh();
         void Execute();
     }
-    
-    public interface IToolExtension
-    {
-        int Order => 0;
-    }
-    
-    public interface IToolEvent<T> : IToolExtension where T : ToolBase<T>, new()
-    {
-        void OnExecuteBefore() { }
-        void OnExecute() { }
-        void OnExecuteAfter() { }
-    }
 }

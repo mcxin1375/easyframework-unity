@@ -13,7 +13,6 @@ namespace EasyFramework.Tests
         private ToolVersion _assetVersion;
         private string _assetVersionFile;
         private byte[] _assetVersionBytes;
-        private bool _buildAssets;
 
         [SetUp]
         public void SetUp()
@@ -24,7 +23,6 @@ namespace EasyFramework.Tests
             _assetVersion.SetToolVersion(AssetBuilder.Instance.Version);
             _assetVersionFile = Path.Combine(AssetBuilder.Instance.ToolsPlatformPath, ToolVersion.FileName);
             _assetVersionBytes = File.Exists(_assetVersionFile) ? File.ReadAllBytes(_assetVersionFile) : null;
-            _buildAssets = PlayerBuilderSettings.Instance.assetBuilder;
             _assetPath = "Assets/__EasyFrameworkBuildLifecycle_" + Guid.NewGuid().ToString("N") + ".asset";
             var extension = ScriptableObject.CreateInstance<BuildLifecycleTestExtension>();
             AssetDatabase.CreateAsset(extension, _assetPath);
@@ -33,7 +31,6 @@ namespace EasyFramework.Tests
         [TearDown]
         public void TearDown()
         {
-            PlayerBuilderSettings.Instance.assetBuilder = _buildAssets;
             BuildLifecycleTestExtension.FailurePhase = null;
             BuildLifecycleTestExtension.Calls.Clear();
             AssetDatabase.DeleteAsset(_assetPath);
@@ -70,7 +67,6 @@ namespace EasyFramework.Tests
         [TestCase("Asset.Execute")]
         public void AssetStageFailure_DuringPlayerPrebuild_PreventsPlayerBuild(string failurePhase)
         {
-            PlayerBuilderSettings.Instance.assetBuilder = true;
             BuildLifecycleTestExtension.FailurePhase = failurePhase;
             var playerVersion = PlayerBuilder.Instance.Version.buildIndex;
             var dlcVersion = DLCBuilder.Instance.Version.buildIndex;

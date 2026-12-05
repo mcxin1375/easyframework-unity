@@ -1,60 +1,46 @@
 # PlayerBuilder
 
-PlayerBuilder 继承 ToolBase<PlayerBuilder>，使用 IPlayerBuilderSettings 提供的 BuildPlayerOptions 调用 Unity BuildPipeline.BuildPlayer，通过 IPlayerBuilderExtension 处理构建报告。
+`PlayerBuilder` 使用 `IPlayerBuilderOptions` 提供 `BuildPlayerOptions`，并通过 `IPlayerBuilderReport` 接收构建报告。
 
 ## 菜单与配置
 
-菜单：`EasyFramework/Tools/PlayerBuilder - Execute`。
-配置：`Project Settings > EasyFramework Tools > PlayerBuilder`。
+- `EasyFramework/Tools/PlayerBuilder - Execute`：构建 Player。
+- `EasyFramework/Tools/PlayerBuilder - Export Android Project`：导出 Android Gradle 工程；只在当前 Build Target 为 Android 时可用。
+- `Project Settings > EasyFramework Tools > PlayerBuilder`：配置框架构建选项。
 
-| 字段 | 默认值与作用 |
-| --- | --- |
-| `enabled` | true，是否执行 Player 构建主体 |
-| `assetBuilder` | true，前置阶段先执行 AssetBuilder |
-| `preSettingsEnabled` | true，将 AppSettings 同步到 Unity PlayerSettings |
-| `exportAsGoogleAndroidProject` | false，Android 是否导出 Gradle 工程 |
-| `developmentBuild` | false，是否加入 Development 选项 |
-| `cleanupTempDir` | true，构建后清理 *_BurstDebugInformation_DoNotShip |
+| `PlayerBuilderSettings` 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `applyAppSettings` | true | 构建前将 AppSettings 同步到 Unity PlayerSettings |
+| `cleanupTempDir` | true | 构建后清理 `*_BurstDebugInformation_DoNotShip` |
+| `developmentBuild` | false | 为内置构建选项启用 `BuildOptions.Development` |
 
-## 推荐发布方式
+包内的 `Settings/PlayerBuilderOptions.asset` 提供默认构建选项，使用当前 Build Target、Build Settings 中启用的场景和框架生成的输出路径。项目需要自定义构建参数时，实现 `IPlayerBuilderOptions.GetOptions(bool exportAndroidProject)` 并通过 `Order` 设置优先级；PlayerBuilder 使用排序后第一个选项提供者，项目自定义选项应排在默认配置前。可参考 [PlayerBuilderExample](../../Samples~/Editor/PlayerBuilderExample.cs)。构建报告扩展实现 `IPlayerBuilderReport`。
 
-默认配置下执行一次 PlayerBuilder 即会在前置阶段构建资源：
+## 构建 Player
+
+PlayerBuilder 只构建 Player，不会自动运行 AssetBuilder。需要更新资源时先运行 `AssetBuilder.Instance.Execute()`；也可在 CIBuilder 中配置完整步骤。
 
 ```csharp
 using EasyFramework.Editor;
 
 public static class GameBuild
 {
-    public static void Execute()
-    {
-        PlayerBuilder.Instance.Execute();
-    }
+    public static void Execute() => PlayerBuilder.Instance.Execute();
 }
 ```
 
-需要分别执行资源和 Player 构建时，先关闭 PlayerBuilder.assetBuilder，再依次执行 AssetBuilder.Instance.Execute() 和 PlayerBuilder.Instance.Execute()，避免重复升级资源版本和打包。
+启用 `applyAppSettings` 时，前置扩展会同步公司名、产品名、版本和包标识；Android BuildIndex 不大于零时回退到 PlayerBuilder 工具版本，并保证至少为 1。内置选项从启用场景和当前 Build Target 生成构建参数。自定义选项由项目提供完整 `BuildPlayerOptions`。
 
-AppSettings 通过 `Create > EasyFramework > AppSettings` 创建，并在 EasyFramework 的 App Settings 字段引用。启用 preSettingsEnabled 时同步公司名、产品名、版本与包标识；Android BuildIndex 不大于零时回退到 PlayerBuilder 工具版本，并保证至少为 1。
+`PlayerBuilder.Execute()` 会运行 ToolBase 生命周期、前置扩展、工具版本升级、构建和报告扩展。构建失败会抛出 `BuildFailedException` 并阻止后续阶段；失败报告也会先交给 `IPlayerBuilderReport`。批处理模式不会启动外部进程打开输出目录。
 
-## 构建流程
+## 导出 Android 工程
 
-1. 刷新工具扩展。
-2. PlayerBuilderPreExtension.OnExecuteBefore 按 assetBuilder 配置执行 AssetBuilder。
-3. 升级 PlayerBuilder 工具版本。
-4. 按 Order 执行配置同步与 Player 构建。
-5. 使用启用的 Build Settings 场景和当前 Build Target 生成输出。
-6. 调用 OnBuildReport 扩展；PostProcessBuild 按配置清理临时目录。
+将当前 Build Target 设为 Android，再执行菜单或调用 `PlayerBuilder.Instance.ExportAndroidProject()`。内置选项会将输出目录设置为 `PlayerPlatformPath/<bundleIdentifier>_<bundleVersion>`。自定义 `IPlayerBuilderOptions` 在 `exportAndroidProject` 为 true 时，应返回 Android target 和 Gradle 输出目录。
 
-构建结束后仅在 Unity 编辑器的非批处理模式下自动打开输出目录；Jenkins 等通过 `-batchmode` 执行的命令行构建不会启动外部进程打开目录。
+此入口调用 `PlayerBuilderUtility.BuildBySettings(true)`，在构建期间临时开启 Unity 的 Gradle 工程导出设置，并在成功或失败后恢复原值。它是独立构建入口，不会执行 `ToolBase.Execute()` 的扩展阶段或工具版本升级。
 
-资源前置阶段失败会立即中断，不调用 Player 构建。Player 缺少构建设置、没有返回报告或报告为 Failed / Cancelled 时抛 `BuildFailedException`，停止后续阶段；失败报告仍先传给 `OnBuildReport` 扩展。PlayerBuilder 仅保留自身原工具版本，已经成功完成的资源构建保持其版本和产物。Player 生成目录、PlayerSettings 以及自定义扩展副作用不自动恢复。
+## DLC StreamingAssets
 
-enabled 仅控制 Player 构建主体，前置资源构建仍可能执行。不要用 enabled 代替 assetBuilder 关闭资源构建。
+PlayerBuilder 不负责生成或复制 DLC。使用 `DLC_StreamingAssets` 时，在 DLCBuilder 中启用 `copyToStreamingAssets`，或先执行 `DLCBuilder - CopyVersionToStreamingAssets`；确认复制完成后再发布 Player。字段和默认行为见 [DLCBuilder](DLCBuilder.md)。
 
-## StreamingAssets
-
-当前 PlayerBuilder 没有 releaseVersion 字段或 Build DLC_StreamingAssets 菜单，前置扩展也不负责复制 DLC。该流程已移至 [DLCBuilder](DLCBuilder.md)。
-
-使用 DLC_StreamingAssets 时，应启用 DLCBuilder.copyVersionToStreamingAssets，或先执行 DLCBuilder - CopyVersionToStreamingAssets。确认复制完成后再发布 Player，详见 [快速开始](../GettingStarted.md)。
-
-源码：[PlayerBuilder.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilder.cs)、[PlayerBuilderSettings.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderSettings.cs)、[PlayerBuilderPreExtension.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderPreExtension.cs)、[BuildPlayerOptionsSettings.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/BuildPlayerOptionsSettings.cs)、[PlayerBuilderUtility.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderUtility.cs)。
+源码：[PlayerBuilder.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilder.cs)、[PlayerBuilderOptions.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderOptions.cs)、[IPlayerBuilderOptions.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/IPlayerBuilderOptions.cs)、[IPlayerBuilderReport.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/IPlayerBuilderReport.cs)、[PlayerBuilderSettings.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderSettings.cs)、[PlayerBuilderUtility.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderUtility.cs)。

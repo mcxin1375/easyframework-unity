@@ -12,6 +12,8 @@ namespace EasyFramework.Editor
     {
         public override int Order => ToolOrder.DLCBuilder;
 
+        public IDLCBuilderExtension[] Extensions => ToolExtension<IDLCBuilderExtension>.Instances;
+
         public DLCBuilderVersion DLCBuilderVersion => DLCBuilderUtility.GetNewestBuilderVersion();
         public DLCVersion LatestVersion => DLCBuilderUtility.GetLatestVersion();
         

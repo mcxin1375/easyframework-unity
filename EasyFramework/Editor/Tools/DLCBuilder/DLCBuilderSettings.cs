@@ -5,26 +5,10 @@
 //----------------------------------------------------------------*/
 
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace EasyFramework.Editor
 {
-    // public interface IDLCBuilderSettingsExtension
-    // {
-    //     DLCBuilderPackage[] Packages { get; }
-    // }
-    //
-    // class DLCBuilderSettingsExtension : IDLCBuilderSettingsExtension
-    // {
-    //     public DLCBuilderPackage[] Packages { get; } = new DLCBuilderPackage[]
-    //     {
-    //         new DLCBuilderPackage(EDLCMode.DLC.ToString(), new string[]
-    //         {
-    //             "Packages/cn.mengchengxin.easyframework/Res/DLC",
-    //             EasyFrameworkPreferences.AssetsDataDLCPath
-    //         })
-    //     };
-    // }
-
     public enum EDLCNameOptions
     {
         AppName,
@@ -38,23 +22,17 @@ namespace EasyFramework.Editor
         /// 最大缓存版本数量，按照时间排序
         /// </summary>
         public int maxCacheNum = 10;
-        
+
         public EDLCNameOptions buildName = EDLCNameOptions.ToolVersion;
         /// <summary>
         /// DLC 打包模式，支持多选
         /// </summary>
-        public EDLCModeOptions buildMode = EDLCModeOptions.DLC;
+        public EDLCModeOptions buildMode = EDLCModeOptions.ResList;
+
+        [FormerlySerializedAs("copyVersionToStreamingAssets")]
+        public bool copyToStreamingAssets = true;
         
         [Header("指定DLC版本发布，为空自动选择最近一次打包")]
         public string releaseVersion;
-        public bool copyVersionToStreamingAssets;
-        
-        // [Header("DLC Packages Per Subdirectory")]
-        // public string[] dlcRootDirectories = new []
-        // {
-        //     "Assets/Res_DLC"
-        // };
-        
-        // public IDLCBuilderSettingsExtension[] Extensions { get; } = EasyFrameworkReflection.CreateInstances<IDLCBuilderSettingsExtension>();
     }
 }

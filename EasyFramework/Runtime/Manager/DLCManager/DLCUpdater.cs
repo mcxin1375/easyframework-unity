@@ -214,7 +214,10 @@ namespace EasyFramework
                 else
                 {
                     tempFile = FileHelper.CreateDownloadTempPath(file);
-                    bool success = await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);
+                    bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.DLC_StreamingAssets;
+                    bool success = streamingAssets
+                        ? await DownloadStreamingAssetsFileAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
+                        : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);
                     if (success && IsValidFile(tempFile, info))
                     {
                         FileHelper.ReplaceFileFromTemp(tempFile, file);
@@ -230,6 +233,14 @@ namespace EasyFramework
                 lock (_downloads) _downloads.Remove(file);
                 completion.TrySetResult(result);
             }
+        }
+
+        private static async ETask<bool> DownloadStreamingAssetsFileAsync(string url, string file)
+        {
+            var request = await ETask.UnityWebRequest(url);
+            if (request == null || request.result != UnityWebRequest.Result.Success) return false;
+            File.WriteAllBytes(file, request.downloadHandler.data);
+            return true;
         }
 
         protected virtual async ETask<string> LoadTextAsync(string url)

@@ -1,37 +1,45 @@
 # HybridCLRManager
 
-`HybridCLRManager` 的程序集和命名空间均为 `EasyFramework.HybridCLR`，用于 HybridCLR 版本进入流程和程序集加载。安装 HybridCLR 9.x 后 Unity 自动编译该程序集；没有安装时不编译。使用自定义 asmdef 的业务程序集需要引用 `EasyFramework.HybridCLR`，并通过 `HybridCLRManager.Instance` 访问。`F.HybridCLRManager` 已移除。
+`IHybridCLRManager` 定义 HybridCLR 加载接口，安装 HybridCLR 9.x 后 Unity 自动编译 `EasyFramework.HybridCLR`；没有安装时不编译。通过 `FHybridCLR.Manager` 获取实现。Player 从 DLC 读取配置和程序集；`DLC_CDN` 模式从 CDN 下载，`DLC_StreamingAssets` 模式读取随 Player 打包的文件。Editor 实现从 `HybridCLRBuilder` 获取当前配置，并查找 Unity 已加载的程序集。
 
 ```csharp
 using EasyFramework.HybridCLR;
 
-var manager = HybridCLRManager.Instance;
+var manager = FHybridCLR.Manager;
 ```
 
 ## 入口配置
 
-在 `Project Settings > EasyFramework > HybridCLR` 设置热更新入口。`HybridCLRSettings` 使用 Resources 配置，Player 和 Editor 均从该配置读取：
+`HybridCLRBuilderSettings` 位于 `Project Settings > EasyFramework Tools > HybridCLRBuilder`。Builder 用这些设置打包热更新程序集，并生成 `HybridCLRLoadConfig.json` 到 DLC 输出：
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
+| `customLoadDlls` | 空 | 启动时加载程序集列表；为空时加载全部，非空时只加载指定程序集 |
+| `stripDlls` | 空 | 元数据补充程序集 |
 | `enterType` | `HotUpdate` | 热更新入口类型名 |
 | `enterMethod` | `Enter` | 入口类型中的静态方法名 |
 
-`HybridCLRHelper.Enter(assembly)` 先查找 `<程序集名>.<enterType>`，未找到时再按 `enterType` 原样查找，因此支持相对程序集名的类型名和完整类型名。找到类型后调用指定的静态入口方法。
+Builder 总是打包全部热更新 DLL，再生成包含 `allDlls`、`loadDlls`、元数据列表和入口信息的 `HybridCLRLoadConfig`。AssetBuilder 会依次触发 HybridCLRBuilder、AssetBundleBuilder 和 DLCBuilder；DLCBuilder 通过 `IDLCBuilderExtension.DataPath` 收集这些输出。`customLoadDlls` 为空时 `loadDlls` 等于 `allDlls`，否则只包含自定义启动列表；其他已打包程序集可通过 `LoadAssemblyAsync` 按需加载。
 
-旧 `EasyFrameworkSettings` 中的这两个字段已移除，已有值不会迁移；升级后请在新设置页重新配置。设置资源默认位于 `Assets/EasyFrameworkData/Resources/HybridCLRSettings.asset`，实际路径取决于 EasyFramework 的 Resources 路径偏好设置。
+`HybridCLRManager.EnterAsync()` 通过 `F.DLCManager` 读取 `HybridCLRLoadConfig.json`，获取元数据和 DLL 并调用配置的静态入口。入口必须是无参静态方法，返回类型只支持 `void` 或 `ETask`；返回 `ETask` 时会等待它完成后再返回 `Success`。其他返回类型会导致进入流程返回 `LoadError`。Player 先等待 `F.InitializeAsync()` 完成，并确保 DLC 清单包含对应文件。`DLC_StreamingAssets` 模式会从 `StreamingAssets/DLC` 读取打包文件并缓存到 DLC 下载目录，因此首次启动不依赖 CDN。Editor 实现读取 Builder 配置和已加载程序集，不依赖 DLC 初始化。
+
+进入失败后可以再次调用 `EnterAsync()`；已加载的程序集会保留在 `LoadAssemblies` 中，重试时直接复用，不会重复调用 `Assembly.Load`。进入成功后再次调用会返回 `Success`；正在进入时的重复调用返回 `LoadError`。
 
 ## API
 
 | API | 说明 |
 | --- | --- |
-| `State` | 当前状态：`None`、`UpdateVersion`、`Downloading`、`Loading` 或 `Completed` |
-| `Enter(Action<EResult>)` | 进入运行时 HybridCLR 流程 |
-| `EnterEditor(Action<EResult>)` | 在 Editor 中进入加载流程 |
-| `LoadAsync(string assemblyName, ELoadType)` | 加载 DLL 或元数据程序集 |
+| `Config` | 当前 `HybridCLRLoadConfig` |
+| `LoadAssemblies` | 已加载的程序集 |
+| `EnterAsync()` | 读取配置、加载程序集并等待 `void` 或 `ETask` 入口完成，返回 `EResult` |
+| `PreDownloadAsync()` | 预下载启动所需元数据和程序集文件；Editor 中检查并收集已加载程序集 |
+| `LoadAssemblyAsync(string assemblyName)` | 按名称加载程序集 |
+| `HasLoadedAssembly(string assemblyName)` | 查询程序集是否已加载 |
 
-结果 `EResult` 包括 `Success`、`UpdateVersionError`、`DownloadError` 和 `LoadError`；`ELoadType` 为 `Dll` 或 `MetaData`。
+需要提前准备启动文件时，可先调用 `await manager.PreDownloadAsync()`。Player 会准备配置、`stripDlls` 元数据、`loadDlls` 对应的 DLL 和可选 PDB，不会在此阶段加载 DLL 或执行入口；Editor 会检查并收集已加载的启动程序集。该方法返回 `bool` 表示准备是否成功。
 
-当前实现的部分 Player 下载/加载路径仍依赖项目侧配置或注释中的后续接入逻辑。使用前应先验证 HybridCLR Builder 输出、DLC 文件名和加载入口，不要把此模块当作安装 package 后即可独立工作的热更方案。
+`EResult` 包括 `Success`、`UpdateVersionError`、`DownloadError` 和 `LoadError`。
 
-源码：[HybridCLRManager.cs](../../EasyFramework.HybridCLR/HybridCLRManager.cs)。
+旧 `HybridCLRSettings` 和 Resources 配置已移除；入口参数已合并到 `HybridCLRBuilderSettings`。配置文件无法获取时返回 `UpdateVersionError`。配置中的 `allDlls`、`loadDlls` 或 `stripDlls` 可以是空列表；空列表不会被当作配置错误。
+
+源码：[FHybridCLR.cs](../../EasyFramework.HybridCLR/FHybridCLR.cs)、[IHybridCLRManager.cs](../../EasyFramework.HybridCLR/IHybridCLRManager.cs)、[HybridCLRManager.cs](../../EasyFramework.HybridCLR/HybridCLRManager.cs)、[HybridCLREditorManager.cs](../../EasyFramework.HybridCLR/Editor/HybridCLREditorManager.cs)。

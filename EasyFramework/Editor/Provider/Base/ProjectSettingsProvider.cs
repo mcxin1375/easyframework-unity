@@ -94,25 +94,20 @@ namespace EasyFramework.Editor
         {
             base.OnGUI(searchContext);
 
-            // using (CreateSettingsWindowGUIScope())
-            // {
-            DrawSettings(searchContext);
-            OnDrawSettingsBefore(searchContext);
-            
-            // Rect r = EditorGUILayout.BeginVertical(SettingsFrameBox);
+            Rect r = EditorGUILayout.BeginVertical(SettingsFrameBox);
             // EditorGUILayout.Space(5);
+
+            OnDrawSettingsBefore(searchContext);
             OnDrawSettings(searchContext);
-            // EditorGUILayout.EndVertical();
-                
             OnDrawSettingsAfter(searchContext);
-            // }
+
+            EditorGUILayout.EndVertical();
         }
         
         protected virtual void OnRefresh() { }
         protected virtual void OnFocusChanged(bool value) { }
         
         
-        protected virtual void DrawSettings(string searchContext) { }
         
         protected virtual void OnDrawSettingsBefore(string searchContext) { }
         protected virtual void OnDrawSettings(string searchContext) { }

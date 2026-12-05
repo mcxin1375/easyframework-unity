@@ -26,14 +26,7 @@ namespace EasyFramework.Editor
             
             foreach (var ex in extensions)
             {
-                if (ex is ScriptableObject o)
-                {
-                    EditorGUILayout.ObjectField($"{ex.Order}", o, o.GetType(), false);
-                }
-                else
-                {
-                    EditorGUILayout.LabelField($"{ex.Order}", ex.GetType().Name);
-                }
+                DrawExtension($"{ex.Order}", ex);
             }
         }
         
@@ -45,15 +38,16 @@ namespace EasyFramework.Editor
             
             foreach (var ex in extensions)
             {
-                if (ex is ScriptableObject o)
-                {
-                    EditorGUILayout.ObjectField($"{ex.Order}", o, o.GetType(), false);
-                }
-                else
-                {
-                    EditorGUILayout.LabelField($"{ex.Order}", ex.GetType().Name);
-                }
+                DrawExtension($"{ex.Order}", ex);
             }
+        }
+
+        public static void DrawExtension(string label, IToolExtension extension)
+        {
+            if (extension is ScriptableObject o)
+                EditorGUILayout.ObjectField(label, o, o.GetType(), false);
+            else
+                EditorGUILayout.LabelField(label, extension?.GetType().Name ?? "None");
         }
     }
 }

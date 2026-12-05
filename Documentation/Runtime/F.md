@@ -26,7 +26,7 @@ public sealed class GameController : Controller<GameController>
 
 初始化依次创建配置并设置日志级别，创建 Window、Sprite、Shader、Scene、Audio 模块，再等待 DLCManager 和 AssetBundleLoader 初始化。`F.Behaviour` 由使用它的模块按需创建，不是这里显式创建的独立步骤。
 
-`autoInitialize` 默认关闭；开启后 Unity 回调会发起初始化，业务仍可调用 `await F.InitializeAsync()` 作为等待点。初始化只使用 ETask，每次调用返回各自独立、单次消费的 ETask；成功后重复调用直接完成。请在 Unity 主线程调用初始化入口。
+框架不会自动调用 `F.InitializeAsync()`；Unity 启动回调只设置日志级别。业务必须在使用依赖初始化的模块前主动等待 `await F.InitializeAsync()`。初始化只使用 ETask，每次调用返回各自独立、单次消费的 ETask；成功后重复调用直接完成。请在 Unity 主线程调用初始化入口。
 
 初始化直接使用静态 EState 的 None、Initializing、Initialized、Exception 状态，不创建 Initialization 对象。首个调用在 try/catch 中执行初始化；失败时记录原异常、进入 Exception 状态并重新抛出。其他调用在 Initializing 时通过各自的 ETask.WaitUntil 等待状态变化；恢复时若状态为 Exception，则抛出新的通用异常 `Exception("F.InitializeAsync Error!")`，原始原因查看初始化日志。
 
@@ -51,7 +51,7 @@ public sealed class GameController : Controller<GameController>
 | `F.PoolManager` | GameObject 对象池 | [PoolManager](PoolManager.md) |
 | `F.AudioPlayer` | 音效、音乐与频道 | [AudioPlayer](AudioPlayer.md) |
 
-ETask 是独立类型，见 [ETask](ETask.md)。HybridCLR 接入通过独立程序集的 `HybridCLRManager.Instance` 使用，见 [HybridCLRManager](HybridCLRManager.md)。Profiler 使用独立程序集和命名空间，见 [Profiler](Profiler.md)。当前没有 `F.WorldManager`，ECS 的可用范围见 [ECS](WorldManager.md)。
+ETask 是独立类型，见 [ETask](ETask.md)。HybridCLR 接入通过 `FHybridCLR.Manager` 使用，见 [HybridCLRManager](HybridCLRManager.md)。Profiler 独立程序集通过 `FProfiler.Manager` 管理，见 [Profiler](Profiler.md)。当前没有 `F.WorldManager`，ECS 的可用范围见 [ECS](WorldManager.md)。
 
 完整流程见 [快速开始](../GettingStarted.md)，可导入代码见 [基础示例](../Examples.md)。
 

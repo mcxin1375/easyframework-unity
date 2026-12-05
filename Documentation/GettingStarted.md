@@ -20,7 +20,7 @@ https://github.com/mcxin1375/easyframework-unity.git
 
 HybridCLR 是可选集成。需要时通过 Git URL https://github.com/focus-creative-games/hybridclr_unity.git 安装 HybridCLR 9.x 并按其要求配置；8.x 及更早版本不兼容。安装后 Unity 自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。
 
-业务 asmdef 引用 EasyFramework；Editor 工具单独引用 EasyFramework.Editor。使用 HybridCLR 的程序集还需引用 EasyFramework.HybridCLR，导入同名命名空间并通过 `HybridCLRManager.Instance` 访问，在 `Project Settings > EasyFramework > HybridCLR` 配置入口类型和方法；Profiler 示例另外引用 EasyFramework.Profiler。
+业务 asmdef 引用 EasyFramework；Editor 工具单独引用 EasyFramework.Editor。使用 HybridCLR 的程序集还需引用 EasyFramework.HybridCLR，导入同名命名空间并通过 `FHybridCLR.Manager` 访问。在 `Project Settings > EasyFramework Tools > HybridCLRBuilder` 配置热更新入口、程序集和元数据列表。AssetBuilder 按 HybridCLRBuilder（安装 HybridCLR 时）→ AssetBundleBuilder → DLCBuilder 的顺序打包；HybridCLRLoadConfig 与 DLL 一并进入 DLC。Profiler 示例另外引用 EasyFramework.Profiler。
 
 在 `Package Manager > Easy Framework > Samples` 导入唯一的 **EasyFramework Samples** 条目，源码位于 [Samples~](../Samples~)。Unity 将其复制到 `Assets/Samples/<框架显示名>/<框架版本>/EasyFramework Samples`。所有简短示例类直接放在 `Runtime` 和 `Editor` 两个目录，必要前提、调用和释放方式写在代码注释中，没有独立说明 Markdown 或运行场景。导入本身不会自动执行业务；资源、URL 和构建配置由接入工程提供。源码索引见 [示例](Examples.md)。
 
@@ -73,7 +73,7 @@ public sealed class GameController : Controller<GameController>
 }
 ```
 
-即使开启 autoInitialize，也先等待 F.InitializeAsync()。业务通过 GameController.Instance.EnterAsync(...) 进入，通过 Instance.ExitAsync() 退出；基类入口将调用转发到 F.ControllerManager，状态和参数写入时机由管理器统一处理。退出后保留实例缓存，后续进入复用；不提供公开 DestroyAsync。OnAddListeners / OnRemoveListeners 及监听去重在 Controller 内部实现。
+框架不会自动调用 F.InitializeAsync()；先等待初始化，再使用资源、窗口和 DLC。业务通过 GameController.Instance.EnterAsync(...) 进入，通过 Instance.ExitAsync() 退出；基类入口将调用转发到 F.ControllerManager，状态和参数写入时机由管理器统一处理。退出后保留实例缓存，后续进入复用；不提供公开 DestroyAsync。OnAddListeners / OnRemoveListeners 及监听去重在 Controller 内部实现。
 
 资源加载和清理的最小调用见 [Runtime/ResourceExample.cs](../Samples~/Runtime/ResourceExample.cs)：`RunAsync(string resourceName = "Cube", Transform parent = null)` 先等待初始化，通过局部 `IResRequest` 创建实例，并在 `finally` 中销毁实例、令请求不再存活，再以同一个请求调用 `Unload`。该模板展示一次完整使用范围；跨帧持有时，业务自行保存请求和实例，退出后释放，并在异步完成后检查自身生命周期。
 
@@ -100,8 +100,8 @@ public sealed class HelloWindow : Window
 
 1. 通过 Create > EasyFramework > AppSettings 创建配置，设置公司、产品、App Name、包标识、版本、Build Index、DLC URL 和 App Version URL。
 2. 在 Project Settings > EasyFramework 的 App Settings 字段引用配置。
-3. 确认当前 Build Target 和 Build Settings 中启用的启动场景。
-4. DLC_StreamingAssets 模式下，在 DLCBuilder 开启 copyVersionToStreamingAssets。releaseVersion 留空使用最新版本，也可手动执行 DLCBuilder - CopyVersionToStreamingAssets。
+3. 包内已提供默认 PlayerBuilder 选项，使用当前 Build Target 和 Build Settings 中启用的场景；需要自定义 `BuildPlayerOptions` 时，实现 `IPlayerBuilderOptions` 并设置比默认选项更靠前的 `Order`。
+4. `DLC_StreamingAssets` 模式下，DLCBuilder 的 `copyToStreamingAssets` 默认开启，会在构建时复制所选版本；`releaseVersion` 留空使用本次版本，也可手动执行 `DLCBuilder - CopyVersionToStreamingAssets`。
 5. 执行 EasyFramework/Tools/PlayerBuilder - Execute。
 
 ```csharp
@@ -116,13 +116,13 @@ public static class GameBuild
 }
 ```
 
-PlayerBuilder.assetBuilder 默认 true，会先触发 AssetBuilder，再构建 Player；preSettingsEnabled 默认 true，会同步 AppSettings。AssetBuilder 按顺序触发 HybridCLRBuilder（启用时）、AssetBundleBuilder、DLCBuilder。
+PlayerBuilder 只执行 Player 构建；`applyAppSettings` 默认启用，会在构建前同步 AppSettings。需要生成或更新资源时，先执行 AssetBuilder，再执行 PlayerBuilder。
 
-如果单独执行 `AssetBuilder.Instance.Execute()`，随后还要运行 PlayerBuilder，应先关闭 PlayerBuilder.assetBuilder，避免二次打包。StreamingAssets 复制在 DLCBuilder 中，默认关闭；只运行 PlayerBuilder 而未开启复制，不能保证资源进入底包。
+需要生成或更新资源时，先单独执行 `AssetBuilder.Instance.Execute()`，再运行 PlayerBuilder。StreamingAssets 复制在 DLCBuilder 中，默认关闭；只运行 PlayerBuilder 而未开启复制，不能保证资源进入底包。
 
 ## 当前边界
 
-DLC 独立分包下载暂不可用。使用 HybridCLR 集成时，需要安装并配置 HybridCLR 9.x，并验证程序集构建、下载与加载。
+DLC 独立分包下载暂不可用。使用 HybridCLR 时，需要安装并配置 HybridCLR 9.x；Player 端的自动下载与加载流程尚未实现。
 
 当前没有 F.WorldManager，ECS 的包外入口尚不完整。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
 

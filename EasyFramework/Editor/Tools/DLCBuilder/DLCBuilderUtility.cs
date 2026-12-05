@@ -46,13 +46,10 @@ namespace EasyFramework.Editor
             try
             {
                 Directory.CreateDirectory(outputDir);
-                var sourceDirs = new List<string>
-                {
-                    AssetBundleBuilder.Instance.ProjectPlatformPath,
-                };
-#if EF_HYBRIDCLR
-                if (global::HybridCLR.SettingsUtil.Enable) sourceDirs.Add(HybridCLRBuilder.Instance.ProjectPlatformPath);
-#endif
+                var sourceDirs = DLCBuilder.Instance.Extensions
+                    .Select(extension => extension.DataPath)
+                    .Where(path => !string.IsNullOrEmpty(path))
+                    .ToArray();
 
                 var dlcVersionFile =  $"{outputDir}/{DLCVersion.FileName}";
                 DLCVersion dlcVersion = new();
@@ -60,9 +57,9 @@ namespace EasyFramework.Editor
                 dlcVersion.versionName = versionName;
                 dlcVersion.versionUid = Guid.NewGuid().ToString();
 
-                if ((settings.buildMode & EDLCModeOptions.DLC) > 0)
+                if ((settings.buildMode & EDLCModeOptions.ResList) > 0)
                 {
-                    BuildDLCContents($"{outputDir}/{EDLCModeOptions.DLC}", sourceDirs.ToArray(), out dlcVersion.dlcVersionInfoUid);
+                    BuildDLCContents(Path.Combine(outputDir, DLCHelper.ResListDirectoryName), sourceDirs, out dlcVersion.dlcVersionInfoUid);
                 }
                 else throw new InvalidOperationException("A DLC build must include the base DLC mode.");
                 ConfigHelper.Save(dlcVersion, dlcVersionFile, true);
@@ -73,18 +70,14 @@ namespace EasyFramework.Editor
                 dlcBuilderVersion.dlcVersion = dlcVersion;
                 dlcBuilderVersion.SetToolVersion(DLCBuilder.Instance.Version);
                 dlcBuilderVersion.abBuilderVersion = AssetBundleBuilder.Instance.Version;
-
-#if EF_HYBRIDCLR
-                dlcBuilderVersion.dllBuilderVersion = HybridCLRBuilder.Instance.Version;
-#endif
                 ConfigHelper.Save(dlcBuilderVersion, $"{outputDir}/{DLCBuilderVersion.FileName}", true);
 
 
                 ValidateVersion(outputDir);
                 var versionList = CreateVersionList(outputPath, dlcBuilderVersion, settings.maxCacheNum,
-                    settings.copyVersionToStreamingAssets ? settings.releaseVersion : null, out var obsoleteDirectories);
+                    settings.copyToStreamingAssets ? settings.releaseVersion : null, out var obsoleteDirectories);
                 ConfigHelper.Save(versionList, listFile, true);
-                if (settings.copyVersionToStreamingAssets)
+                if (settings.copyToStreamingAssets)
                 {
                     var selectedPath = string.IsNullOrWhiteSpace(settings.releaseVersion) || settings.releaseVersion == versionName
                         ? outputDir : GetVersionPath(outputPath, settings.releaseVersion);
@@ -204,7 +197,7 @@ namespace EasyFramework.Editor
                 builder?.dlcVersion?.versionUid != version.versionUid)
                 throw new InvalidDataException($"Invalid DLC version metadata: {versionPath}");
             ValidateFileName(version.versionName);
-            ValidateManifest($"{versionPath}/{EDLCModeOptions.DLC}", version.dlcVersionInfoUid);
+            ValidateManifest(Path.Combine(versionPath, DLCHelper.ResListDirectoryName), version.dlcVersionInfoUid);
         }
 
         private static void ValidateManifest(string path, string expectedUid)
@@ -391,7 +384,6 @@ namespace EasyFramework.Editor
         //     dlcVersion.resMode = mode;
         //     dlcVersion.dlcBuilderVersion = DLCBuilder.Instance.Version;
         //     dlcVersion.assetBundleBuilderVersion = AssetBundleBuilder.Instance.Version;
-        //     dlcVersion.dllBuilderVersion = HybridCLRBuilder.Instance.Version;
         //     dlcVersion.dataBuilderVersion = DataBuilder.Instance.Version;
         //     
         //     NewtonsoftHelper.Save($"{outputDir}/{nameof(DLCVersion)}.json", dlcVersion);
@@ -532,7 +524,6 @@ namespace EasyFramework.Editor
 //             //     var dataBuildDict = dataBuilds.ToDictionary(Path.GetFileName, item => item);
 //             //
 //             //     var abFiles = AssetBundleBuilder.Instance.GetBuildFiles();
-//             //     var dllFiles = HybridCLRBuilder.Instance.GetBuildFiles();
 //             //     var dataFiles = DataBuilder.Instance.GetBuildFiles();
 //             //     if (abFiles?.Length > 0)
 //             //     {
@@ -547,7 +538,6 @@ namespace EasyFramework.Editor
 //             //     if (dllFiles?.Length > 0)
 //             //     {
 //             //         foreach (var buildFile in dllFiles)
-//             //             AddFileToPackage(nameof(HybridCLRBuilder), buildFile, null);
 //             //     }
 //             //     if (dataFiles?.Length > 0)
 //             //     {

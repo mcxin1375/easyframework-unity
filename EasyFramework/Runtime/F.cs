@@ -84,9 +84,7 @@ namespace EasyFramework
         [RuntimeInitializeOnLoadMethod]
         private static void InitOnLoadMethod()
         {
-            var settings = EasyFrameworkSettings.CreateInstance();
             FDebug.DebugLevel = EasyFrameworkSettings.Instance.debugLevel;
-            if (settings.autoInitialize) InitializeAsync().Forget();
         }
     }
 }

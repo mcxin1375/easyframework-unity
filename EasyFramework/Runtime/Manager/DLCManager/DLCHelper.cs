@@ -8,6 +8,8 @@ namespace EasyFramework
 {
     public static class DLCHelper
     {
+        // Keep the published directory name stable when the mode's API name changes.
+        public const string ResListDirectoryName = "DLC";
 
         public static readonly string DLCBuilderPlatformPath = $"{EasyFrameworkSettings.AppSettings.CdnURL}/{PlatformHelper.PlatformName}";
 
@@ -19,7 +21,7 @@ namespace EasyFramework
         
         public static string GetDLCResListURL(string versionName)
         {
-            return $"{DLCBuilderPlatformPath}/{versionName}/{EDLCModeOptions.DLC}";
+            return $"{DLCBuilderPlatformPath}/{versionName}/{ResListDirectoryName}";
         }
     }
 }

@@ -41,25 +41,16 @@ namespace EasyFramework.Tests
             DLCBuilder.Instance.Version.dateTime = DateTime.Now.ToFileTime();
             var settings = DLCBuilderSettings.Instance;
             settings.buildName = EDLCNameOptions.ToolVersion;
-            settings.buildMode = EDLCModeOptions.DLC;
+            settings.buildMode = EDLCModeOptions.ResList;
             settings.maxCacheNum = 10;
             settings.releaseVersion = null;
-            settings.copyVersionToStreamingAssets = false;
+            settings.copyToStreamingAssets = false;
             Redirect(AssetBundleBuilder.Instance, "ProjectPlatformPath", _source);
             Redirect(DLCBuilder.Instance, "ProjectPlatformPath", _versions);
             Redirect(DLCBuilder.Instance, "ToolsPlatformPath", Path.Combine(_root, "Tools"));
             var streamingProperty = typeof(EasyFrameworkSettings).GetProperty("StreamingAssetsDLCPath");
             _oldStreaming = (string)streamingProperty.GetValue(EasyFrameworkSettings.Instance);
             streamingProperty.SetValue(EasyFrameworkSettings.Instance, _streaming);
-            // When HybridCLR is enabled, use an isolated source rather than the project's DLL outputs.
-            var hybridType = typeof(DLCBuilder).Assembly.GetType("EasyFramework.Editor.HybridCLRBuilder");
-            if (hybridType != null)
-            {
-                var hybrid = ReflectionUtility.FindFieldOrProperty<ITool>(hybridType);
-                var hybridSource = Path.Combine(_root, "HybridSource");
-                Directory.CreateDirectory(hybridSource);
-                Redirect(hybrid, "ProjectPlatformPath", hybridSource);
-            }
             BuildLifecycleTestExtension.Calls.Clear();
             BuildLifecycleTestExtension.FailurePhase = null;
         }
@@ -126,7 +117,7 @@ namespace EasyFramework.Tests
         [Test]
         public void BuildBySettings_Success_PublishesMatchingVersionAndStreamingAssets()
         {
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderUtility.BuildBySettings(_versions);
             var latest = ConfigHelper.Load<DLCVersion>(Path.Combine(_versions, DLCVersion.LatestFileName));
             var installed = ConfigHelper.Load<DLCVersion>(Path.Combine(_streaming, DLCVersion.FileName));
@@ -143,7 +134,7 @@ namespace EasyFramework.Tests
         [TestCase(DLCBuilderVersionList.FileName)]
         public void BuildBySettings_CommitFailure_RestoresLatestHistoryAndStreaming(string lockedMetadata)
         {
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderSettings.Instance.maxCacheNum = 1;
             DLCBuilderUtility.BuildBySettings(_versions);
             var original = Snapshot(_root);
@@ -160,7 +151,7 @@ namespace EasyFramework.Tests
         [Test]
         public void BuildBySettings_InvalidRelease_DoesNotPublishOrTouchInstalledContent()
         {
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderSettings.Instance.releaseVersion = "does-not-exist";
             var before = Snapshot(_root);
             Assert.Throws<InvalidDataException>(() => DLCBuilderUtility.BuildBySettings(_versions));
@@ -174,7 +165,7 @@ namespace EasyFramework.Tests
             DLCBuilder.Instance.Version.buildIndex = 502;
             DLCBuilderSettings.Instance.maxCacheNum = 1;
             DLCBuilderSettings.Instance.releaseVersion = "501";
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderUtility.BuildBySettings(_versions);
             Assert.That(Directory.Exists(Path.Combine(_versions, "501")), Is.True);
             Assert.That(Directory.Exists(Path.Combine(_versions, "502")), Is.True);
@@ -204,7 +195,7 @@ namespace EasyFramework.Tests
         public void CopyVersion_InvalidOrUnreadableContent_PreservesStreamingAssets(string failure)
         {
             DLCBuilderUtility.BuildBySettings(_versions);
-            var package = Path.Combine(_versions, "501", "DLC");
+            var package = Path.Combine(_versions, "501", DLCHelper.ResListDirectoryName);
             var manifestFile = Path.Combine(package, DLCVersionInfo.FileName);
             var info = ConfigHelper.Load<DLCVersionInfo>(manifestFile);
             var resource = Path.Combine(package, info.hashFiles[0].fileName);
@@ -245,7 +236,7 @@ namespace EasyFramework.Tests
         [Test]
         public void DLCExecute_BeforePublicationFailure_PreservesOutputsAndToolVersion()
         {
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderUtility.BuildBySettings(_versions);
             var before = Snapshot(_root);
             var previousIndex = DLCBuilder.Instance.Version.buildIndex;
@@ -262,7 +253,7 @@ namespace EasyFramework.Tests
         [Test]
         public void DLCExecute_AfterCallbackFailure_StopsToolWithoutUndoingCompletedPublication()
         {
-            DLCBuilderSettings.Instance.copyVersionToStreamingAssets = true;
+            DLCBuilderSettings.Instance.copyToStreamingAssets = true;
             DLCBuilderUtility.BuildBySettings(_versions);
             var previousIndex = DLCBuilder.Instance.Version.buildIndex;
             ObserveLifecycle();

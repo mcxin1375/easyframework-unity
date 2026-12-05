@@ -4,7 +4,7 @@
 
 ## 总体约定
 
-- 业务代码通过全局入口 `F.xxx` 访问运行时模块，不直接依赖模块的具体实现类；HybridCLR 导入 `EasyFramework.HybridCLR` 命名空间并使用 `HybridCLRManager.Instance`。
+- 业务代码通过全局入口 `F.xxx` 访问运行时模块，不直接依赖模块的具体实现类；HybridCLR 导入 `EasyFramework.HybridCLR` 命名空间并使用 `FHybridCLR.Manager`，Profiler 导入 `EasyFramework.Profiler` 命名空间并使用 `FProfiler.Manager`。
 - 使用资源、窗口、DLC 或其他依赖框架初始化的功能前，必须先调用一次并等待 `await F.InitializeAsync()` 完成。
 - Runtime 代码不能引用 Editor 程序集；Editor 工具、构建逻辑和编辑器扩展应放在 Editor 程序集或 Editor 目录中。
 - 新增功能时优先使用已有接口和扩展点，并阅读对应的 Runtime 或 Editor 文档后再实现。
@@ -72,7 +72,7 @@ Runtime 和 Editor 工具通过 `EasyFrameworkSettings.AppSettings` 读取发布
 
 ## 最终发布
 
-默认 PlayerBuilder 会在前置阶段执行 AssetBuilder，直接运行：
+PlayerBuilder 只构建 Player。需要生成或更新资源时先执行 AssetBuilder；也可通过 CIBuilder 编排构建步骤：
 
 ```csharp
 using EasyFramework.Editor;
@@ -80,7 +80,7 @@ using EasyFramework.Editor;
 PlayerBuilder.Instance.Execute();
 ```
 
-需要分开构建时，先关闭 PlayerBuilder 设置中的 assetBuilder，再按 AssetBuilder -> PlayerBuilder 顺序执行。使用 DLC_StreamingAssets 时，在 DLCBuilder 中开启 copyVersionToStreamingAssets 或执行 CopyVersionToStreamingAssets 菜单；releaseVersion 也在 DLCBuilder 中配置。发布细节以工具文档为准。
+使用 DLC_StreamingAssets 时，在 DLCBuilder 中确认 `copyToStreamingAssets` 开启，或执行 `CopyVersionToStreamingAssets` 菜单；`releaseVersion` 也在 DLCBuilder 中配置。AssetBuilder 会通过扩展执行 AssetBundleBuilder 和 DLCBuilder，因此 CIBuilder 中重复启用这些独立步骤可能导致重复构建。发布细节以工具文档为准。
 
 也可以使用 Unity 菜单：
 

@@ -5,7 +5,6 @@
 //----------------------------------------------------------------*/
 
 using System.IO;
-using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -15,109 +14,38 @@ namespace EasyFramework.Editor
 {
     public static class PlayerBuilderUtility
     {
-        public static void BuildBySettings()
+        public static void BuildBySettings(bool exportAndroidProject = false)
         {
-            var settings = PlayerBuilderSettings.Instance;
-            if (!settings.enabled) return;
-
-            var buildSettings = PlayerBuilder.Instance.ToolSettings?.FirstOrDefault();
+            var buildSettings = PlayerBuilder.Instance.BuildPlayerOptions;
             if (buildSettings == null)
-                throw new BuildFailedException("BuildPlayerOptionsSettings is null");
+                throw new BuildFailedException("PlayerBuilder has no IPlayerBuilderOptions configuration.");
 
-            var options = buildSettings.BuildPlayerOptions;
+            var options = buildSettings.GetOptions(exportAndroidProject);
             var locationDirectory = Path.GetDirectoryName(options.locationPathName);
             FileHelper.CreateDirectory(locationDirectory);
 
             FDebug.Log($"BuildPlayer Start: {options.locationPathName}");
-            var result = BuildPipeline.BuildPlayer(options);
+            BuildReport result;
+            var previousExportSetting = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            try
+            {
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = exportAndroidProject;
+                result = BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = previousExportSetting;
+            }
+
             if (result == null) throw new BuildFailedException("BuildPlayer did not return a build report.");
             FDebug.Log($"BuildPlayer End: {result.summary.result}");
 
-            foreach (var ex in PlayerBuilder.Instance.ToolExtensions) ex.OnBuildReport(result);
+            foreach (var ex in PlayerBuilder.Instance.ReportExtensions) ex.OnBuildReport(result);
             if (result.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException($"Player build did not succeed: {result.summary.result}");
 
             if (Application.isEditor && !Application.isBatchMode && Directory.Exists(locationDirectory))
                 System.Diagnostics.Process.Start(locationDirectory);
         }
-        
-        // public void BuildMainRes(string dlcVersion = "")
-        // {
-            // FileHelper.ClearDirectory(Application.streamingAssetsPath);
-            //
-            // List<string> packageList = new List<string>()
-            // {
-            //     EDLCOptions.DLC.ToString()
-            // };
-            //
-            // if (EasyFrameworkAOTSettings.Instance.dlcBuiltinPackages?.Count > 0) packageList.AddRange(EasyFrameworkAOTSettings.Instance.dlcBuiltinPackages);
-            // var files = EasyFrameworkAOTSettings.Instance.dlcEnabled
-            //     ? DLCBuilder.Instance.GetPackageFiles(dlcVersion, packageList.ToArray())
-            //     : GetBuildFiles();
-            // Debug.Log($"MainRes Packages: {string.Join(",", packageList.ToArray())} Files: {files?.Length ?? 0}");
-            // // return;
-            //
-            // List<string> zipResList = new();
-            // if (files?.Length > 0)
-            // {
-            //     var zipArr = CreateMainResZipInfo(files);
-            //     for (int i = 0; i < zipArr.Length; i++)
-            //     {
-            //         var mainResZipInfo = zipArr[i];
-            //         var zipName = $"Res{i + 1}.zip";
-            //         var zipFile = $"{Application.streamingAssetsPath}/{zipName}";
-            //         ZipHelper.ZipFiles(mainResZipInfo.fileList.ToArray(), zipFile, (s, p, len) =>
-            //         {
-            //             EditorUtility.DisplayProgressBar($"Create MainRes [{i + 1}/{zipArr.Length}]", $"({p}/{len}) {s}", p / (float)len);
-            //         });
-            //         
-            //         zipResList.Add(zipFile);
-            //     }
-            //     EditorUtility.ClearProgressBar();
-            // }
-            //
-            // SVNCommand.TryGetRevision(EasyFrameworkPreferences.ProjectFullPath, out var svnRevision);
-            //
-            // var dlc = DLCBuilder.Instance.LoadDLCVersion(dlcVersion);
-            // MainResInfo mainResVersion = EasyFrameworkAOTSettings.Instance.mainResInfo;
-            // mainResVersion.mainResUid = Guid.NewGuid().ToString();
-            // mainResVersion.additionalPackages = packageList.ToArray();
-            // mainResVersion.mainResZipArray = ResFileHelper.CreateResFileInfos(zipResList.ToArray());
-            // EasyFrameworkAOTSettings.Instance.SaveEx();
-            //
-            // AssetDatabase.Refresh();
-        // }
-        //
-        // [Serializable]
-        // private class MainResZipInfo
-        // {
-        //     public long allSize;
-        //     public List<string> fileList = new List<string>();
-        // }
-        //
-        // private static MainResZipInfo[] CreateMainResZipInfo(string[] files)
-        // {
-        //     long zipMaxSize = FormatHelper.Mb * PlayerBuilderSettings.Instance.maxZipSizeMb;
-        //
-        //     MainResZipInfo zipInfo = null;
-        //     List<MainResZipInfo> tmpList = new();
-        //     foreach (string file in files)
-        //     {
-        //         if (!File.Exists(file)) continue;
-        //
-        //         if (zipInfo == null || zipInfo.allSize > zipMaxSize)
-        //         {
-        //             zipInfo = new MainResZipInfo();
-        //             tmpList.Add(zipInfo);
-        //         }
-        //
-        //         FileInfo fileInfo = new FileInfo(file);
-        //         zipInfo.allSize += fileInfo.Length;
-        //         zipInfo.fileList.Add(file);
-        //     }
-        //
-        //     return tmpList.ToArray();
-        // }
-        
     }
 }

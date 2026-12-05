@@ -5,6 +5,15 @@
 ### 变更
 
 - 安装菜单从 `Install > Tools` 移至 `EasyFramework > Editor > Install Tools`，并将安装逻辑整合到 `EasyFrameworkEditorMenuItem`。
+- HybridCLRBuilder 恢复 ToolBase 与 AssetBuilder 事件集成，并生成运行时 HybridCLRLoadConfig。
+- CIBuilder 根据 CIBuilderSettings 按顺序执行启用的 Editor 工具。
+- 新增 CIBuilderProvider，在 Project Settings 中绑定和保存 CIBuilderSettings。
+- PlayerBuilder 新增独立的 Android Gradle 工程导出接口和菜单，并移除 PlayerBuilderSettings 的导出及启用开关。
+- PlayerBuilder 配置接口调整为 `IPlayerBuilderOptions` 与 `IPlayerBuilderReport`，示例已同步更新。
+- PlayerBuilder 使用包内默认选项资产；项目自定义选项按 Order 升序优先覆盖默认配置。
+- DLCBuilder 保留 `DLC` 发布目录以兼容现有 URL，并迁移旧的自动复制设置；`DLC_StreamingAssets` 下的 DLC 文件可从包内读取。
+- HybridCLR 运行时入口调整为 `FHybridCLR.Manager`，入口设置并入 HybridCLRBuilderSettings；EasyFrameworkSettings 不再提供无效的自动初始化字段。
+- DLC 基础模式 API 名称为 `EDLCModeOptions.ResList`，旧的 `DLC` 枚举名仍可编译使用。
 
 ## [1.0.3] - 2026-12-03
 

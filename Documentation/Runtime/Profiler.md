@@ -4,7 +4,7 @@ Profiler 是包内独立模块，程序集为 `EasyFramework.Profiler`，命名�
 
 ## 配置与启动
 
-项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework > Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。运行时功能通过 ProfilerManager.Instance 访问，不再直接创建 ProfilerBehaviour 或遮罩单例。配置包括模块开关、输入遮罩开关、颜色和字号。
+项目设置由 ProfilerSettings 保存，Editor 入口为 Project Settings > EasyFramework > Profiler。ProfilerManager 是唯一运行时全局单例和组件宿主，继承框架已有的 SingletonBehaviour；性能面板、错误面板及输入遮罩均为普通 MonoBehaviour，由 Manager 按设置创建与协调。通过 `FProfiler.Manager` 获取管理器，不再直接创建 ProfilerBehaviour 或遮罩单例。配置包括模块开关、输入遮罩开关、颜色和字号。
 
 `ProfilerSettings.autoInitialize` 默认关闭。运行时初始化回调仅在该值为 true 时启动管理器；为 false 时不会自动创建 Profiler 宿主、面板、Recorder 或日志订阅。性能面板的配置默认开启，该配置只在启动模块后生效。发布前应在 Project Settings 中明确设置是否自动启动诊断组件。
 
@@ -13,14 +13,14 @@ Profiler 是包内独立模块，程序集为 `EasyFramework.Profiler`，命名�
 ```csharp
 using EasyFramework.Profiler;
 
-ProfilerManager.CreateInstance();
+FProfiler.Manager.ProfilerGUIBehaviour = true;
 ```
 
-访问 `ProfilerManager.Instance` 也会显式启动模块；开关仅控制自动入口。重复启动复用同一管理器与宿主。运行中修改 autoInitialize 不会停止已经启动的模块。字段默认值不覆盖项目已保存的设置；当前验证工程原有 autoInitialize=true 保持不变。
+访问 `FProfiler.Manager` 会显式启动模块；开关仅控制自动入口。重复访问复用同一管理器与宿主。运行中修改 autoInitialize 不会停止已经启动的模块。字段默认值不覆盖项目已保存的设置。
 
 ## 运行时模块与开关
 
-自定义 asmdef 需要引用 EasyFramework.Profiler。以下属性均在 Unity 主线程通过 `ProfilerManager.Instance` 读取或设置：
+自定义 asmdef 需要引用 EasyFramework.Profiler 并导入 `EasyFramework.Profiler` 命名空间。以下属性均在 Unity 主线程通过 `FProfiler.Manager` 读取或设置：
 
 | Manager 属性 | Settings 字段 | 字段默认值 | 行为 |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ public static class ProfilerExample
 {
     public static void StopModulesAndErrorCapture()
     {
-        var profiler = ProfilerManager.Instance;
+        var profiler = FProfiler.Manager;
         profiler.ProfilerGUIBehaviour = false;
         profiler.ErrorGUIBehaviour = false; // 停止新错误接收，已有日志仍由 Close / Clear 处理。
     }
@@ -48,7 +48,7 @@ public static class ProfilerExample
 
 ## 输入遮罩
 
-性能详情展开或错误面板存在待显示日志时，Profiler 内部共用一个全屏透明 UGUI 射线遮罩，阻止新的鼠标、触摸点击穿透到下层 UI。`ProfilerSettings.blockUIInput` 默认开启，也可通过 `ProfilerManager.Instance.BlockUIInput` 修改；关闭后遮罩停止拦截，重新开启时按当前面板状态恢复。普通 `ProfilerInputBlocker` 组件由 Manager 按需添加，缓存 Canvas 和全屏透明 Image，只切换 Image 的 `raycastTarget`，不反复创建销毁。折叠详情、关闭最后一条错误、Clear、禁用或销毁面板时只移除自身的遮罩持有；另一面板仍显示时继续拦截。
+性能详情展开或错误面板存在待显示日志时，Profiler 内部共用一个全屏透明 UGUI 射线遮罩，阻止新的鼠标、触摸点击穿透到下层 UI。`ProfilerSettings.blockUIInput` 默认开启，也可通过 `FProfiler.Manager.BlockUIInput` 修改；关闭后遮罩停止拦截，重新开启时按当前面板状态恢复。普通 `ProfilerInputBlocker` 组件由 Manager 按需添加，缓存 Canvas 和全屏透明 Image，只切换 Image 的 `raycastTarget`，不反复创建销毁。折叠详情、关闭最后一条错误、Clear、禁用或销毁面板时只移除自身的遮罩持有；另一面板仍显示时继续拦截。
 
 面板不访问 WindowManager，也不修改 EventSystem 的开关，业务原有的启用或禁用状态继续生效。错误面板保留原有日志栈、滚动、Close / Clear 及 IMGUI 显示，原来的 EventSystem 开关写入由透明射线遮罩替代。此遮罩只拦截新的指针射线，不阻断原始 Input 读取、键盘或手柄导航，也不取消已经开始的拖拽。
 
@@ -70,4 +70,4 @@ OnShaderVariantError 参数为 ShaderVariantInfo，订阅者在主线程执行�
 
 射线测试使用 EventSystem.RaycastAll 和合成 PointerEventData，不代表物理鼠标、真机触摸或 IMGUI 外观验收。Windows Mono Player 的 Development 与正式包已做独立渲染冒烟验证；Android 和 IL2CPP 尚未验收。
 
-源码：[ProfilerManager.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerManager.cs)、[ProfilerSettings.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerSettings.cs)、[ProfilerGUIBehaviour.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerGUIBehaviour.cs)、[ProfilerRecorderEx.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerRecorder/ProfilerRecorderEx.cs)、[ProfilerProvider.cs](../../EasyFramework.Profiler/Editor/ProfilerProvider.cs)。
+源码：[FProfiler.cs](../../EasyFramework.Profiler/Runtime/FProfiler.cs)、[ProfilerManager.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerManager.cs)、[ProfilerSettings.cs](../../EasyFramework.Profiler/Runtime/Manager/ProfilerSettings.cs)、[ProfilerGUIBehaviour.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerGUIBehaviour.cs)、[ProfilerRecorderEx.cs](../../EasyFramework.Profiler/Runtime/Behaviour/ProfilerGUIBehaviour/ProfilerRecorder/ProfilerRecorderEx.cs)、[ProfilerProvider.cs](../../EasyFramework.Profiler/Editor/ProfilerProvider.cs)。

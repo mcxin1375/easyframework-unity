@@ -15,6 +15,5 @@ namespace EasyFramework
         
         public DLCVersion dlcVersion;
         public ToolVersion abBuilderVersion = new();
-        public ToolVersion dllBuilderVersion = new();
     }
 }

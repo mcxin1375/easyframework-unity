@@ -23,7 +23,7 @@
 | [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 旧输入事件订阅与解绑 |
 | [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 文本 GET、文件下载、进度接收与调用方管理的取消令牌 |
 | [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
-| [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `HybridCLRManager.Instance` 入口，引用 `EasyFramework.HybridCLR` |
+| [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `FHybridCLR.Manager` 入口，引用 `EasyFramework.HybridCLR` |
 | [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 已有 World 集成下的 System 定义 |
 | [ProfilerExample.cs](../Samples~/Runtime/ProfilerExample.cs) | 显式启动与隐藏性能面板 |
 
@@ -36,7 +36,7 @@
 | [AssetCreatorExample.cs](../Samples~/Editor/AssetCreatorExample.cs) | AssetCreator 配置扩展与显式执行入口 |
 | [AssetBuilderExample.cs](../Samples~/Editor/AssetBuilderExample.cs) | 资源构建链的显式执行入口 |
 | [AssetBundleBuilderExample.cs](../Samples~/Editor/AssetBundleBuilderExample.cs) | 资源目录与自定义构建配置、Bundle 构建、清单生成和重复检查 |
-| [HybridCLRBuilderExample.cs](../Samples~/Editor/HybridCLRBuilderExample.cs) | 条件编译的热更程序集编译、GenerateAll 和构建入口 |
+| [HybridCLRBuilderExample.cs](../Samples~/Editor/HybridCLRBuilderExample.cs) | 条件编译的热更新程序集编译、GenerateAll 和构建菜单 |
 | [DLCBuilderExample.cs](../Samples~/Editor/DLCBuilderExample.cs) | DLC 构建与版本复制到 StreamingAssets |
 | [PlayerBuilderExample.cs](../Samples~/Editor/PlayerBuilderExample.cs) | Player 构建参数、构建报告扩展与显式构建入口 |
 

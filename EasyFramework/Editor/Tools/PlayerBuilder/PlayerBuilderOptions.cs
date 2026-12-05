@@ -7,44 +7,49 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEngine;
 
 namespace EasyFramework.Editor
 {
-    public class BuildPlayerOptionsSettings : IPlayerBuilderSettings
+    public class PlayerBuilderOptions : ScriptableObject, IPlayerBuilderOptions
     {
-        public BuildPlayerOptions BuildPlayerOptions => GetBuildPlayerOptions();
+        public int Order => order;
+        public int order;
 
-        BuildPlayerOptions GetBuildPlayerOptions()
+        public BuildPlayerOptions GetOptions(bool exportAndroidProject)
         {
             var settings = PlayerBuilderSettings.Instance;
-            
+
             List<string> editorScenes = new List<string>();
             foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
                 if (scene.enabled) editorScenes.Add(scene.path);
 
-            var namedTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
-            var bundleIdentifier = PlayerSettings.GetApplicationIdentifier(namedTarget);
-            var buildPlayerName = $"{bundleIdentifier}_{PlayerSettings.bundleVersion}";
-             
             BuildPlayerOptions options = new BuildPlayerOptions();
             options.scenes = editorScenes.ToArray();
             options.target = EditorUserBuildSettings.activeBuildTarget;
             options.options = BuildOptions.None;
-            
+
             if (settings.developmentBuild)
             {
                 options.options |= BuildOptions.Development;
             }
-            else if ((options.options & BuildOptions.Development) == BuildOptions.Development)
-            {
-                options.options -= BuildOptions.Development;
-            }
-            
+
             var basePath = PlayerBuilder.Instance.ProjectPlatformPath;
+
+            var namedTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
+            var bundleIdentifier = PlayerSettings.GetApplicationIdentifier(namedTarget);
+            var buildPlayerName = $"{bundleIdentifier}_{PlayerSettings.bundleVersion}";
             switch (EditorUserBuildSettings.activeBuildTarget)
             {
                 case BuildTarget.Android:
-                    options.locationPathName = $"{basePath}/{buildPlayerName}({PlayerSettings.Android.bundleVersionCode}).apk";
+                    if (exportAndroidProject)
+                    {
+                        options.locationPathName = $"{PlayerBuilder.Instance.ProjectPlatformPath}/{buildPlayerName}";
+                    }
+                    else
+                    {
+                        options.locationPathName = $"{basePath}/{buildPlayerName}({PlayerSettings.Android.bundleVersionCode}).apk";
+                    }
                     break;
                 case BuildTarget.StandaloneWindows:
                     options.locationPathName = $"{basePath}/{buildPlayerName}/{buildPlayerName}.exe";
@@ -54,15 +59,6 @@ namespace EasyFramework.Editor
                     break;
                 default:
                     options.locationPathName = $"{basePath}/{buildPlayerName}";
-                    break;
-            }
-            switch (EditorUserBuildSettings.activeBuildTarget)
-            {
-                case BuildTarget.Android:
-                    if (settings.exportAsGoogleAndroidProject)
-                    {
-                        options.locationPathName = $"{PlayerBuilder.Instance.ProjectPlatformPath}/Project_{buildPlayerName}";
-                    }
                     break;
             }
 

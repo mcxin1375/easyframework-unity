@@ -37,19 +37,32 @@ namespace EasyFramework.HybridCLR
                 : Assembly.Load(dllData);
         }
 
-        public static void Enter(Assembly assembly)
+        public static bool Enter(Assembly assembly, string enterType, string enterMethod)
         {
-            var enterType = HybridCLRSettings.Instance.enterType;
-            var enterMethod = HybridCLRSettings.Instance.enterMethod;
-
             string typeFullName = $"{assembly.GetName().Name}.{enterType}";
             var type = assembly.GetType(typeFullName) ?? assembly.GetType(enterType);
             var method = type?.GetMethod(enterMethod);
-            if (method != null)
-            {
-                FDebug.Log($"[HybridCLR - Enter] Assembly: {assembly.GetName().Name} Type: {type}  Method: {method}");
-                method.Invoke(null, null);
-            }
+            if (method == null) return false;
+
+            FDebug.Log($"[HybridCLR - Enter] Assembly: {assembly.GetName().Name} Type: {type}  Method: {method}");
+            method.Invoke(null, null);
+            return true;
+        }
+
+        public static async ETask<bool> EnterAsync(Assembly assembly, string enterType, string enterMethod)
+        {
+            string typeFullName = $"{assembly.GetName().Name}.{enterType}";
+            var type = assembly.GetType(typeFullName) ?? assembly.GetType(enterType);
+            var method = type?.GetMethod(enterMethod);
+            if (method == null) return false;
+
+            if (method.ReturnType != typeof(void) && method.ReturnType != typeof(ETask))
+                throw new System.NotSupportedException($"HybridCLR entry method must return void or ETask: {method}");
+
+            FDebug.Log($"[HybridCLR - Enter] Assembly: {assembly.GetName().Name} Type: {type}  Method: {method}");
+            var result = method.Invoke(null, null);
+            if (method.ReturnType == typeof(ETask)) await (ETask)result;
+            return true;
         }
     }
 }

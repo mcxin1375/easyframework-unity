@@ -35,7 +35,7 @@ var texture = await F.ResLoader.LoadAssetAsync<Texture2D>("Textures", "Texture1"
 EasyFramework/Tools/PlayerBuilder - Execute
 ```
 
-默认流程先构建 AssetBundle 和 DLC 版本，再同步应用设置并构建 Player。构建步骤可通过 `IToolEvent<T>` 扩展；使用 `DLC_StreamingAssets` 时需按项目配置资源复制。[了解 PlayerBuilder](Documentation/Editor/PlayerBuilder.md)
+PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，或用 CIBuilder 编排各工具。AssetBuilder 的扩展会执行 AssetBundleBuilder 和 DLCBuilder，CIBuilder 同时启用这些单独步骤时可能重复构建。[了解 PlayerBuilder](Documentation/Editor/PlayerBuilder.md)
 
 ### 业务、界面与基础模块
 
@@ -59,7 +59,7 @@ https://github.com/mcxin1375/easyframework-unity.git
 
 HybridCLR 是可选集成，安装 HybridCLR 9.x 后会自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。HybridCLR 8.x 及更早版本不兼容。完整步骤与限制见 [安装前提](Documentation/GettingStarted.md)。
 
-使用自定义 asmdef 时，业务程序集引用 `EasyFramework`，Editor 工具程序集引用 `EasyFramework.Editor`；使用 HybridCLR 或 Profiler 的程序集还需分别引用 `EasyFramework.HybridCLR` 或 `EasyFramework.Profiler`。HybridCLR 命名空间为 `EasyFramework.HybridCLR`，入口为 `HybridCLRManager.Instance`。
+使用自定义 asmdef 时，业务程序集引用 `EasyFramework`，Editor 工具程序集引用 `EasyFramework.Editor`；使用 HybridCLR 或 Profiler 的程序集还需分别引用 `EasyFramework.HybridCLR` 或 `EasyFramework.Profiler`。HybridCLR 命名空间为 `EasyFramework.HybridCLR`，入口为 `FHybridCLR.Manager`；Profiler 命名空间为 `EasyFramework.Profiler`，入口为 `FProfiler.Manager`。
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
@@ -109,11 +109,11 @@ Editor 默认使用资源桥接，可在不构建 Bundle 的情况下调试。Pl
 
 1. 在 `AssetBundleBuilder` 的 Build Directories 中配置资源目录。普通文件按文件分别打包，以 `.ab` 结尾的目录整体打包；会跳过 `Editor`、`.meta` 和配置的过滤项。多个 `IAssetBundleBuilderSettings` 的配置会合并、去重。
 2. 通过 `Create > EasyFramework > AppSettings` 创建应用配置，填写公司、产品、包标识、版本和 URL，并在 `Project Settings > EasyFramework` 中引用。
-3. 检查当前 Build Target 和 Build Settings 中启用的启动场景。
-4. 使用 `DLC_StreamingAssets` 时，在 DLCBuilder 中开启 `copyVersionToStreamingAssets`，或手动执行 `EasyFramework/Tools/DLCBuilder - CopyVersionToStreamingAssets`；`releaseVersion` 留空时使用最新资源版本。
+3. 包内默认 PlayerBuilder 选项会使用当前 Build Target 和 Build Settings 中启用的场景；自定义参数可通过 `IPlayerBuilderOptions` 提供，并设置更靠前的 `Order`。
+4. 使用 `DLC_StreamingAssets` 时，DLCBuilder 的 `copyToStreamingAssets` 默认开启；也可手动执行 `EasyFramework/Tools/DLCBuilder - CopyVersionToStreamingAssets`。`releaseVersion` 留空时使用本次构建的版本。
 5. 执行 `EasyFramework/Tools/PlayerBuilder - Execute`。
 
-默认 `PlayerBuilder.assetBuilder` 和 `preSettingsEnabled` 均为 `true`，会先构建资源，再同步应用设置并构建 Player。也可在 Editor 程序集中调用：
+PlayerBuilder 使用排序后优先级最高的 `IPlayerBuilderOptions` 提供构建参数；`applyAppSettings` 默认开启，会在构建前同步 AppSettings。需要更新资源时先单独执行 AssetBuilder。也可在 Editor 程序集中调用：
 
 ```csharp
 using EasyFramework.Editor;
@@ -124,7 +124,7 @@ public static class GameBuild
 }
 ```
 
-需要分别执行资源和 Player 构建时，先关闭 `PlayerBuilder.assetBuilder`，再按 AssetBuilder、PlayerBuilder 的顺序执行。详细规则见 [AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md)、[DLCBuilder](Documentation/Editor/DLCBuilder.md) 和 [PlayerBuilder](Documentation/Editor/PlayerBuilder.md)。
+PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBuilder，再执行 PlayerBuilder；CIBuilder 也可按配置执行资源和 Player 步骤。详细规则见 [CIBuilder](Documentation/Editor/CIBuilder.md)、[AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md)、[DLCBuilder](Documentation/Editor/DLCBuilder.md) 和 [PlayerBuilder](Documentation/Editor/PlayerBuilder.md)。
 
 ## 文档索引
 
@@ -139,7 +139,7 @@ public static class GameBuild
 | UI 与表现    | [WindowManager](Documentation/Runtime/WindowManager.md) · [SceneLoader](Documentation/Runtime/SceneLoader.md) · [SpriteLoader](Documentation/Runtime/SpriteLoader.md) · [ShaderLoader](Documentation/Runtime/ShaderLoader.md)                                                                                                                                                                                                                                                                                     |
 | 常用模块      | [InputManager](Documentation/Runtime/InputManager.md) · [PoolManager](Documentation/Runtime/PoolManager.md) · [AudioPlayer](Documentation/Runtime/AudioPlayer.md)                                                                                                                                                                                                                                                                                                                                                 |
 | 集成与诊断     | [HybridCLRManager](Documentation/Runtime/HybridCLRManager.md) · [Profiler](Documentation/Runtime/Profiler.md) · [ECS 当前边界](Documentation/Runtime/WorldManager.md)                                                                                                                                                                                                                                                                                                                                                 |
-| Editor 工具 | [ToolBase](Documentation/Editor/ToolBase.md) · [ExcelImporter](Documentation/Editor/ExcelImporter.md) · [AssetImporter](Documentation/Editor/AssetImporter.md) · [AssetCreator](Documentation/Editor/AssetCreator.md) · [AssetBuilder](Documentation/Editor/AssetBuilder.md) · [AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md) · [HybridCLRBuilder](Documentation/Editor/HybridCLRBuilder.md) · [DLCBuilder](Documentation/Editor/DLCBuilder.md) · [PlayerBuilder](Documentation/Editor/PlayerBuilder.md) |
+| Editor 工具 | [ToolBase](Documentation/Editor/ToolBase.md) · [CIBuilder](Documentation/Editor/CIBuilder.md) · [ExcelImporter](Documentation/Editor/ExcelImporter.md) · [AssetImporter](Documentation/Editor/AssetImporter.md) · [AssetCreator](Documentation/Editor/AssetCreator.md) · [AssetBuilder](Documentation/Editor/AssetBuilder.md) · [AssetBundleBuilder](Documentation/Editor/AssetBundleBuilder.md) · [HybridCLRBuilder](Documentation/Editor/HybridCLRBuilder.md) · [DLCBuilder](Documentation/Editor/DLCBuilder.md) · [PlayerBuilder](Documentation/Editor/PlayerBuilder.md) |
 
 ## 接入边界
 

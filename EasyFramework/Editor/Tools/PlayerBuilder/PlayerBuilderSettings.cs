@@ -5,28 +5,19 @@
 //----------------------------------------------------------------*/
 
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace EasyFramework.Editor
 {
     [ProjectSettings(ProjectSettingsAttribute.ETag.Editor)]
     public class PlayerBuilderSettings : ProjectSettings<PlayerBuilderSettings>
     {
-        [Header("Build Player")]
-        public bool enabled = true;
-        public bool exportAsGoogleAndroidProject;
-        public bool developmentBuild;
-        
-        [Header("Cleanup: *_DoNotShip")]
+        [Header("应用AppSettings到PlayerSettings")]
+        [FormerlySerializedAs("preSettingsEnabled")]
+        public bool applyAppSettings = true;
+        [Header("清理缓存目录: *_DoNotShip")]
         public bool cleanupTempDir = true;
-        
-        [Header("Pre Settings")]
-        public bool preSettingsEnabled = true;
-        public bool assetBuilder = true;
 
-        // [Header("DLCRes Settings")]
-        // public bool dlcResEnabled;
-        // public string dlcVersion;
-        // public int maxZipSizeMb = 1024;
-        // public string[] dlcPackages;
+        public bool developmentBuild;
     }
 }

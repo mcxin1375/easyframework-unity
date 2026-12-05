@@ -6,7 +6,7 @@
         {
             "name": "com.code-philosophy.hybridclr",
             "expression": "",
-            "define": "EF_HYBRIDCLR"
+            "define": "HYBRIDCLR_PRESENT"
         }
     ]
 }

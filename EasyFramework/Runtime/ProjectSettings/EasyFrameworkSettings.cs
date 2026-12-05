@@ -31,9 +31,6 @@ namespace EasyFramework
     [ProjectSettings(ProjectSettingsAttribute.ETag.Resources)]
     public class EasyFrameworkSettings : ProjectSettings<EasyFrameworkSettings>
     {
-        [Header("Framework Settings")] 
-        public bool autoInitialize;
-        
         [Header("App Settings")]
         public AppSettings appSettings;
         
