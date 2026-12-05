@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace EasyFramework.HybridCLR
 {
-    public sealed class HybridCLRManager : IHybridCLRManager
+    internal sealed class HybridCLRManager : IHybridCLRManager
     {
         private const string FileExtension = ".bytes";
         private readonly List<Assembly> _loadAssemblies = new();
