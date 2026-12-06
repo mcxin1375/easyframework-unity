@@ -215,7 +215,7 @@ namespace EasyFramework
                 else
                 {
                     tempFile = FileHelper.CreateDownloadTempPath(file);
-                    bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.DLC_StreamingAssets;
+                    bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.StreamingAssets;
                     bool success = streamingAssets
                         ? await DownloadStreamingAssetsFileAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
                         : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);

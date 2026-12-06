@@ -36,14 +36,14 @@ namespace EasyFramework
             {
                 switch (EasyFrameworkSettings.Instance.resLoaderMode)
                 {
-                    case EResLoaderMode.DLC_StreamingAssets:
+                    case EResLoaderMode.StreamingAssets:
                     
                         var url = $"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{DLCVersionInfo.FileName}";
                         if (!await DLCUpdater.Instance.InitializeAsync(url))
                             throw new InvalidOperationException("DLC manifest initialization failed.");
                     
                         break;
-                    case EResLoaderMode.DLC_CDN:
+                    case EResLoaderMode.HotUpdate:
                     
                         var versionUrl = EasyFrameworkSettings.AppSettings.DLCVersionUrl;
                         if (!await InitVersionAsync(versionUrl))

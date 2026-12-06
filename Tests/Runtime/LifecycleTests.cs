@@ -457,7 +457,7 @@ namespace EasyFramework.Tests
             {
                 stateField.SetValue(null, Enum.Parse(stateField.FieldType, "None"));
                 settings.resLoaderEditorMode = false;
-                settings.resLoaderMode = EResLoaderMode.DLC_StreamingAssets;
+                settings.resLoaderMode = EResLoaderMode.StreamingAssets;
                 pathProperty.SetValue(settings, new Uri(directory + Path.DirectorySeparatorChar).AbsoluteUri.TrimEnd('/'));
                 LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: DLC manifest initialization failed\\."));
                 LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: DLC manifest initialization failed\\."));

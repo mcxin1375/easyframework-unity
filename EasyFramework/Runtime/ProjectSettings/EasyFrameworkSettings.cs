@@ -21,11 +21,11 @@ namespace EasyFramework
         /// <summary>
         /// StreamingAssets
         /// </summary>
-        DLC_StreamingAssets,
+        StreamingAssets,
         /// <summary>
         /// Cdn
         /// </summary>
-        DLC_CDN
+        HotUpdate
     }
 
     [ProjectSettings(ProjectSettingsAttribute.ETag.Resources)]
@@ -40,7 +40,7 @@ namespace EasyFramework
         [Header("ResLoader Settings")]
         public bool resLoaderEditorMode = true;
         public int resRequestAliveTime = 60;
-        public EResLoaderMode resLoaderMode = EResLoaderMode.DLC_StreamingAssets;
+        public EResLoaderMode resLoaderMode = EResLoaderMode.StreamingAssets;
         
         /// <summary>
         /// 版本索引，发布时底包会记录该值，判断一致才可热更新

@@ -210,7 +210,7 @@ namespace EasyFramework.Tests
             var previousMode = runtimeSettings.resLoaderMode;
             try
             {
-                runtimeSettings.resLoaderMode = EResLoaderMode.DLC_StreamingAssets;
+                runtimeSettings.resLoaderMode = EResLoaderMode.StreamingAssets;
                 ((IDictionary<string, AssetBundleInfo>)loader.AbDict).Add(bundleName,
                     new AssetBundleInfo(bundleName, manifest.GetAllDependencies(bundleName), Path.Combine(_output, bundleName)));
 

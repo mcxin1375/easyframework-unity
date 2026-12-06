@@ -31,7 +31,7 @@ namespace EasyFramework.Tests
             Directory.CreateDirectory(_root);
             _previousUpdater = (DLCUpdater)UpdaterInstance.GetValue(null);
             _previousMode = EasyFrameworkSettings.Instance.resLoaderMode;
-            EasyFrameworkSettings.Instance.resLoaderMode = EResLoaderMode.DLC_CDN;
+            EasyFrameworkSettings.Instance.resLoaderMode = EResLoaderMode.HotUpdate;
             _previousEntryCount = AppDomain.CurrentDomain.GetData(EntryCountKey);
             AppDomain.CurrentDomain.SetData(EntryCountKey, 0);
 

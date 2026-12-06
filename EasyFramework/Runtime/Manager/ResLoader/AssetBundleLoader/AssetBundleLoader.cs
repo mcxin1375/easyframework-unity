@@ -57,10 +57,10 @@ namespace EasyFramework
                 var fileName = F.DLCManager.GetFileName(abName);
                 switch (EasyFrameworkSettings.Instance.resLoaderMode)
                 {
-                    case EResLoaderMode.DLC_CDN:
+                    case EResLoaderMode.HotUpdate:
                         abFile = $"{EasyFrameworkSettings.Instance.DLCPath}/{fileName}";
                         break;
-                    case EResLoaderMode.DLC_StreamingAssets:
+                    case EResLoaderMode.StreamingAssets:
                         abFile = $"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{fileName}";
                         break;
                 }
@@ -81,12 +81,12 @@ namespace EasyFramework
 
             switch (EasyFrameworkSettings.Instance.resLoaderMode)
             {
-                case EResLoaderMode.DLC_StreamingAssets:
+                case EResLoaderMode.StreamingAssets:
                     var file = $"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{fileName}";
                     FDebug.Log(file);
                     var uwr = await ETask.UnityWebRequest(file);
                     return uwr.downloadHandler.text;
-                case EResLoaderMode.DLC_CDN:
+                case EResLoaderMode.HotUpdate:
                     if (!await F.DLCManager.DownloadAsync(resName, out var dlcFile)) return string.Empty;
                     FDebug.Log(dlcFile);
                     return File.ReadAllText(dlcFile);
@@ -150,7 +150,7 @@ namespace EasyFramework
 
             switch (EasyFrameworkSettings.Instance.resLoaderMode)
             {
-                case EResLoaderMode.DLC_CDN:
+                case EResLoaderMode.HotUpdate:
                     var result = await request.DownloadAsync();
                     if (!result) return null;
                     break;
