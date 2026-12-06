@@ -53,7 +53,7 @@ namespace EasyFramework.HybridCLR
             }
         }
 
-        public async ETask<bool> PreDownloadAsync()
+        public async ETask<bool> PreDownloadAsync(bool preLoadAssemblies = true)
         {
             try
             {
@@ -62,7 +62,11 @@ namespace EasyFramework.HybridCLR
 
                 foreach (var assemblyName in Config.loadDlls)
                 {
-                    if (await LoadAssemblyAsync(assemblyName) == null) return false;
+                    if (preLoadAssemblies)
+                    {
+                        if (await LoadAssemblyAsync(assemblyName) == null) return false;
+                    }
+                    else if (FindAssembly(assemblyName) == null) return false;
                 }
 
                 return true;
@@ -76,18 +80,21 @@ namespace EasyFramework.HybridCLR
 
         public ETask<Assembly> LoadAssemblyAsync(string assemblyName)
         {
-            if (Config?.allDlls == null) return ETask.FromResult<Assembly>(null);
-            if (!Config.allDlls.Contains(assemblyName)) return ETask.FromResult<Assembly>(null);
-
-            var loaded = _loadAssemblies.FirstOrDefault(assembly => assembly.GetName().Name == assemblyName)
-                         ?? AppDomain.CurrentDomain.GetAssemblies()
-                             .FirstOrDefault(assembly => assembly.GetName().Name == assemblyName);
+            var loaded = FindAssembly(assemblyName);
             if (loaded != null && !_loadAssemblies.Contains(loaded)) _loadAssemblies.Add(loaded);
             return ETask.FromResult(loaded);
         }
 
         public bool HasLoadedAssembly(string assemblyName) =>
             _loadAssemblies.Any(assembly => assembly.GetName().Name == assemblyName);
+
+        private Assembly FindAssembly(string assemblyName)
+        {
+            if (Config?.allDlls == null || !Config.allDlls.Contains(assemblyName)) return null;
+            return _loadAssemblies.FirstOrDefault(assembly => assembly.GetName().Name == assemblyName)
+                   ?? AppDomain.CurrentDomain.GetAssemblies()
+                       .FirstOrDefault(assembly => assembly.GetName().Name == assemblyName);
+        }
 
         private static HybridCLRLoadConfig LoadConfig()
         {

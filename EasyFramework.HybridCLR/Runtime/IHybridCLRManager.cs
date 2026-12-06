@@ -22,8 +22,8 @@ namespace EasyFramework.HybridCLR
         HybridCLRLoadConfig Config { get; }
         IReadOnlyList<Assembly> LoadAssemblies { get; }
 
+        ETask<bool> PreDownloadAsync(bool preLoadAssemblies = true);
         ETask<EResult> EnterAsync();
-        ETask<bool> PreDownloadAsync();
         ETask<Assembly> LoadAssemblyAsync(string assemblyName);
         bool HasLoadedAssembly(string assemblyName);
     }

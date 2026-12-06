@@ -32,11 +32,19 @@ Builder 总是打包全部热更新 DLL，再生成包含 `allDlls`、`loadDlls`
 | `Config` | 当前 `HybridCLRLoadConfig` |
 | `LoadAssemblies` | 已加载的程序集 |
 | `EnterAsync()` | 读取配置、加载程序集并等待 `void` 或 `ETask` 入口完成，返回 `EResult` |
-| `PreDownloadAsync()` | 预下载启动所需元数据和程序集文件；Editor 中检查并收集已加载程序集 |
+| `PreDownloadAsync(bool preLoadAssemblies = true)` | 准备启动所需文件，可选择预加载程序集，不执行入口 |
 | `LoadAssemblyAsync(string assemblyName)` | 按名称加载程序集 |
 | `HasLoadedAssembly(string assemblyName)` | 查询程序集是否已加载 |
 
-需要提前准备启动文件时，可先调用 `await manager.PreDownloadAsync()`。Player 会准备配置、`stripDlls` 元数据、`loadDlls` 对应的 DLL 和可选 PDB，不会在此阶段加载 DLL 或执行入口；Editor 会检查并收集已加载的启动程序集。该方法返回 `bool` 表示准备是否成功。
+需要提前准备启动文件时，可先调用 `await manager.PreDownloadAsync()`。Player 会下载配置、`stripDlls` 元数据、`loadDlls` 对应的 DLL 和可选 PDB，默认加载元数据和启动程序集，并将启动程序集记录到 `LoadAssemblies`。传入 `false` 时只下载文件，不加载元数据或程序集。两种模式都不会执行入口；之后调用 `EnterAsync()` 才会执行入口，并复用已加载的元数据和程序集。
+
+Editor 无需下载，`PreDownloadAsync` 会检查启动程序集是否已由 Unity 加载；默认将它们收集到 `LoadAssemblies`，传入 `false` 时只检查，不新增记录。该方法返回 `bool` 表示准备是否成功；加载元数据或 DLL 失败时返回 `false`，已经加载的内容会保留供后续重试。
+
+```csharp
+await manager.PreDownloadAsync(false); // 只准备文件
+await manager.PreDownloadAsync();      // 预加载，但不执行入口
+await manager.EnterAsync();            // 执行入口
+```
 
 `EResult` 包括 `Success`、`UpdateVersionError`、`DownloadError` 和 `LoadError`。
 

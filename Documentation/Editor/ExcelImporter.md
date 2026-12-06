@@ -6,6 +6,7 @@
 
 - 选择 `EasyFramework > Editor > Install Tools~`，按包内 `Tool~` 第一层目录安装尚不存在的工具；已存在的工具目录整目录跳过，Console 分别列出新增和跳过的工具。
 - 发布目录中的 `EasyFramework.Excel.exe`、`EasyFramework.Excel.Config.json` 和 `#Template.xlsx` 位于同一目录。默认配置的输入、代码输出和数据输出分别为配置文件旁的 `Excels`、`Code`、`Data` 目录；使用前请创建输入目录、放入工作簿并按需修改配置。
+- 更新框架包后，已安装的工具目录不会自动覆盖。需要使用新版 Excel 工具时，将包内 `Tool~/EasyFramework.Excel/EasyFramework.Excel.exe` 复制到工程根目录的 `EasyFramework.Tools/EasyFramework.Excel/`，保留已有配置文件。
 - 命令行直接运行可执行文件时读取同级的默认配置；也可以用唯一参数指定其他配置：
 
 ```text
@@ -36,6 +37,22 @@ EasyFramework.Excel.exe --config <配置文件路径>
 | `RowDesc` / `RowKey` / `RowType` / `RowCS` / `RowDataIndex` | 分别为说明、字段名、类型、客户端标记和数据起始行，行号从 1 开始，必须大于 0。 |
 
 例如，配置文件位于 Unity 工程根目录时，可以将输入设为 `../Config/Excels`、代码输出设为 `Assets/Scripts/Game.Data/Config`，数据输出设为 `Assets/Res_DLC/Config`。
+
+## 加载导出的表
+
+生成的 `TableLoader` 提供两个公开的静态加载方法，每次调用都返回一个新的对象，由业务代码持有和管理：
+
+```csharp
+using Game; // 与导出配置的 Namespace 一致
+
+TableLoader tables = TableLoader.LoadFromFile(dataFilePath);
+// 已经取得 JSON 文本时，也可以使用：
+// TableLoader tables = TableLoader.LoadFromText(jsonText);
+```
+
+`LoadFromFile` 支持导出的 JSON 和 binary 数据文件，`LoadFromText` 接受 JSON 文本；JSON 文本开头可以带 UTF-8 BOM。通过返回对象上的表字段读取数据；多次加载得到的对象互不替换。
+
+重新导出后，原先使用 `TableLoader.LoadInstanceFromFile`、`LoadInstanceFromText` 和 `TableLoader.Instance` 的代码需要改为调用上述方法并自行保存返回值。
 
 ## 输出与失败处理
 
