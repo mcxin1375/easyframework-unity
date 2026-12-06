@@ -1,0 +1,20 @@
+{
+    "name": "EasyFramework.URP.Tests",
+    "references": [
+        "EasyFramework",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "defineConstraints": [
+        "URP_PRESENT"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "",
+            "define": "URP_PRESENT"
+        }
+    ]
+}

@@ -4,13 +4,11 @@
 // describe:
 //----------------------------------------------------------------*/
 
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
-#if EF_URP
-using UnityEngine.Rendering.Universal;
-#endif
 
 namespace EasyFramework
 {
@@ -22,6 +20,8 @@ namespace EasyFramework
     internal class UIRootBehaviour : UIBaseBehaviour
     {
         public const string UIName = "[EasyFramework-UI]";
+
+        internal static Action<Camera> ConfigureUICamera;
         
         private static UIRootBehaviour _instance;
         public static UIRootBehaviour Instance
@@ -84,25 +84,7 @@ namespace EasyFramework
             Resolution = EasyFrameworkSettings.Instance.resolution;
             UIRenderMode = EasyFrameworkSettings.Instance.uiRenderMode;
             
-#if EF_URP
-            switch (UIRenderMode)
-            {
-                case EUIRenderMode.Overlay:
-                    break;
-                case EUIRenderMode.UICamera:
-                    
-                    if (Camera.main != null)
-                    {
-                        var uiCamera = UICamera;
-                        var cameraData = uiCamera.GetUniversalAdditionalCameraData();
-                        cameraData.renderType = CameraRenderType.Overlay;
-            
-                        var mainData = Camera.main.GetUniversalAdditionalCameraData();
-                        mainData.cameraStack.Add(uiCamera);
-                    }
-                    break;
-            }
-#endif
+            if (UIRenderMode == EUIRenderMode.UICamera) ConfigureUICamera?.Invoke(uiCamera);
         }
 
         protected override void OnValidateEditorEx()

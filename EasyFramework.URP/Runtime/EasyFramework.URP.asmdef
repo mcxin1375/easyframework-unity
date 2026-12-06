@@ -1,0 +1,17 @@
+{
+    "name": "EasyFramework.URP",
+    "references": [
+        "GUID:73325a7e2bce08341b61ab53f0f987ac",
+        "GUID:15fc0a57446b3144c949da3e2b9737a9"
+    ],
+    "defineConstraints": [
+        "URP_PRESENT"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "",
+            "define": "URP_PRESENT"
+        }
+    ]
+}

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- URP UI 摄像机适配拆分至可选的 `EasyFramework.URP` 程序集，安装 Universal RP 后自动生效；核心和 Profiler 不再引用 URP，移除 `EF_URP` 编译符号。默认 UI Root 在运行时按需添加 URP 摄像机组件。
+
 ## [1.0.4] - 2026-12-06
 
 ### 新增

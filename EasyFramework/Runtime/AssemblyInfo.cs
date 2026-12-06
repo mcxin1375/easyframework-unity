@@ -5,3 +5,4 @@ using EasyFramework;
 
 [assembly: InternalsVisibleTo("EasyFramework.Editor")]
 [assembly: InternalsVisibleTo("EasyFramework.Tests")]
+[assembly: InternalsVisibleTo("EasyFramework.URP")]

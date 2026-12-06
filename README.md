@@ -44,6 +44,7 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 - **常用模块**：事件、FSM、场景、输入、音频、对象池、Sprite 与 Shader。
 - **Profiler**：独立程序集，提供性能与错误面板和 Shader 错误通知。
 - **HybridCLR**：提供可选集成与构建入口，完整热更新流程需要项目配置和验证。
+- **URP**：可选程序集，在 URP 下自动配置 UI 摄像机叠加。
 
 ## 快速开始
 
@@ -51,7 +52,7 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 
 `package.json` 声明 Newtonsoft.Json 和 Scriptable Build Pipeline 依赖；包本身未声明最低 Unity 版本，[配套示例工程](https://github.com/mcxin1375/easyframework-projects)使用 Unity 2022.3.62f3。
 
-当前程序集引用 TextMesh Pro 和 Universal RP；UI 功能需要 Unity UI。请先在目标工程中准备这些依赖，再通过 Unity Package Manager 的 **Add package from git URL** 安装：
+框架需要 TextMesh Pro 和 Unity UI。请先在目标工程中准备这些依赖，再通过 Unity Package Manager 的 **Add package from git URL** 安装：
 
 ```text
 https://github.com/mcxin1375/easyframework-unity.git#dev
@@ -60,6 +61,8 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
 HybridCLR 是可选集成，安装 HybridCLR 9.x 后会自动编译 `EasyFramework.HybridCLR`，无需手动设置编译符号。HybridCLR 8.x 及更早版本不兼容。完整步骤与限制见 [安装前提](Documentation/GettingStarted.md)。
+
+URP 也是可选集成。安装 Universal RP 后自动编译 `EasyFramework.URP`；使用 URP 和 UI Camera 模式时，它会在 UI Root 创建时将 UI 摄像机加入主摄像机的堆栈，无需手动配置编译符号。主摄像机应先创建，类型设为 Base，并使用支持摄像机堆栈的 Renderer。详见 [WindowManager](Documentation/Runtime/WindowManager.md)。
 
 使用自定义 asmdef 时，业务程序集引用 `EasyFramework`，Editor 工具程序集引用 `EasyFramework.Editor`；使用 HybridCLR 或 Profiler 的程序集还需分别引用 `EasyFramework.HybridCLR` 或 `EasyFramework.Profiler`。HybridCLR 命名空间为 `EasyFramework.HybridCLR`，入口为 `FHybridCLR.Manager`；Profiler 命名空间为 `EasyFramework.Profiler`，入口为 `FProfiler.Manager`。
 
@@ -161,6 +164,7 @@ EasyFramework/Runtime/   运行时核心与模块
 EasyFramework/Editor/    编辑器工具与构建流程
 EasyFramework.Profiler/  独立性能诊断模块
 EasyFramework.HybridCLR/ 可选 HybridCLR 运行时与编辑器集成
+EasyFramework.URP/       可选 URP 运行时集成
 Documentation/Runtime/  Runtime 模块文档
 Documentation/Editor/   Editor 工具文档
 Samples~/Runtime/       Runtime 示例

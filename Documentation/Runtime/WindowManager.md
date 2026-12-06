@@ -12,6 +12,15 @@ await F.WindowManager.OpenAsync<HelloWorldWindow1>();
 ```
 
 UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当前包含 `HUD`、`Popup`、`Notice`、`Higher`、`Loading` 和组合值 `All`。
+
+## URP 摄像机
+
+安装 Universal RP 后，Unity 自动编译 `EasyFramework.URP`。当当前渲染管线为 URP、UI 渲染模式为 `UICamera` 时，创建 UI Root 会将 UI 摄像机设为 Overlay，并加入 `Camera.main` 的堆栈；无需手动设置编译符号或在业务程序集引用 `EasyFramework.URP`。主摄像机需要在 UI Root 创建前存在，使用 `MainCamera` 标签，并配置为支持摄像机堆栈的 Base Camera。该配置只在创建时执行，运行时更换主摄像机时需自行维护堆栈。`Overlay` 模式或当前使用非 URP 管线时不会配置摄像机堆栈。
+
+默认 UI Root 的 URP 附加摄像机数据由集成程序集在运行时添加，关闭阴影并使用 UI 摄像机的剔除遮罩作为 Volume 遮罩。自定义 UI Root 如果已经配置了附加摄像机数据，会保留已有配置并设置为 Overlay。程序集通过 `AssemblyInfo.cs` 中的 `AlwaysLinkAssembly` 保留自动注册入口。
+
+## 窗口配置
+
 窗口类型可用 `WindowConfigAttribute` 的命名字段分别配置层级和前置窗口：`[WindowConfig(Layer = UILayer.Popup)]`。配置按窗口类型缓存；未标注时创建默认配置对象，默认层为 `HUD`、`OpenBeforeType` 为空、`DestroyTime` 为 60 秒。需要让窗口排在同层指定窗口之前时，设置 `OpenBeforeType`，例如 `[WindowConfig(OpenBeforeType = typeof(LoginWindow))]`；两个字段也可以同时设置，例如 `[WindowConfig(Layer = UILayer.Popup, OpenBeforeType = typeof(LoginWindow))]`。业务通过 `IWindow.UILayer` 获取窗口层级。
 
 ## 管理器属性
@@ -215,3 +224,5 @@ public static async ETask Test()
 - [Window.cs](../../EasyFramework/Runtime/Manager/WindowManager/Window.cs)
 - [WindowLayerInfo.cs](../../EasyFramework/Runtime/Manager/WindowManager/WindowLayerInfo.cs)
 - [WindowResources.cs](../../EasyFramework/Runtime/Manager/WindowManager/WindowResources.cs)
+- [URPUIRoot.cs](../../EasyFramework.URP/Runtime/URPUIRoot.cs)
+- [URP AssemblyInfo.cs](../../EasyFramework.URP/Runtime/AssemblyInfo.cs)
