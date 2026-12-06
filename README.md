@@ -68,7 +68,7 @@ URP 也是可选集成。安装 Universal RP 后自动编译 `EasyFramework.URP`
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
-通过 Unity 菜单 `EasyFramework > Editor > Install Tools~` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；可执行文件的版本或内容不同时会更新，已有配置和其他文件会保留。当前提供 Windows x64 的 Excel 导出和 SSH 上传工具，需要 .NET 10 Runtime；SSH 上传在独立命令行窗口显示进度。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
+通过 Unity 菜单 `EasyFramework > Editor > Install Tools~` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；可执行文件的版本或内容不同时会更新，已有配置和其他文件会保留。当前提供 Windows x64 的 Excel 导出和 SSH 上传工具，需要 .NET 10 Runtime；SSH 默认在独立命令行窗口显示进度，也可同步调用并在 Unity 中显示进度弹窗。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
 
 ### 2. 初始化并进入业务
 

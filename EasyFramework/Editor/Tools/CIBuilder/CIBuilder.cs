@@ -19,6 +19,9 @@ namespace EasyFramework.Editor
             if (settings.dlcBuilder) DLCBuilder.Instance.Execute();
 
             if (settings.playerBuilder) PlayerBuilder.Instance.Execute();
+
+            if (settings.sshUploaderSync) SSHUploader.Instance.ExecuteSync();
+            if (settings.sshUploaderWindow) SSHUploader.Instance.Execute();
         }
 
         [MenuItem("EasyFramework/Tools/CIBuilder - Execute", priority = ToolOrder.CIBuilder)]

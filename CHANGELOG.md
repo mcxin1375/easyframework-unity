@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- SSHUploader 新增同步上传和 Unity 进度弹窗，CIBuilder 可分别启用同步上传和命令行弹窗上传。
+
 ### 变更
 
 - SSHUploader 命令行使用单行进度条显示整体上传进度。

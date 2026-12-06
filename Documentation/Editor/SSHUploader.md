@@ -1,22 +1,45 @@
 # SSHUploader
 
-`SSHUploader` 调用独立的 `EasyFramework.SSH`，通过 SFTP 或 FTP 将本地目录和文件上传到服务器。它是独立的 `ToolBase<SSHUploader>` 工具，不会自动加入 AssetBuilder 或 CIBuilder。
+`SSHUploader` 调用独立的 `EasyFramework.SSH`，通过 SFTP 或 FTP 将本地目录和文件上传到服务器。它是独立的 `ToolBase<SSHUploader>` 工具，不会自动加入 AssetBuilder；可在 CIBuilder 中按需启用同步或弹窗调用。
 
 ## 安装和运行
 
 - 在 Unity 中选择 `EasyFramework > Editor > Install Tools~`，或者打开 `Project Settings > EasyFramework Tools > SSHUploader` 并点击 `Install`。工具安装在 Unity 工程根目录的 `EasyFramework.Tools/EasyFramework.SSH`。再次安装会更新版本或内容不同的 `.exe`，保留已有配置和其他文件。
 - 包内提供 Windows x64 单文件程序，运行需要 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。
-- 在设置面板选择 `configFilePath`，默认指向安装目录中的 `EasyFramework.SSH.Config.json`。配置文件路径可为绝对路径或相对于 Unity 工程根目录。面板可编辑连接参数，增删目录和文件映射，并保存到所选 JSON；点击 `Execute` 或选择 `EasyFramework/Tools/SSHUploader - Execute` 开始上传，也可调用 `SSHUploader.Instance.Execute()`。执行前会安装或更新包内工具程序，保留已有配置。
-- 执行后会打开独立命令行窗口，Unity 不等待上传结束。窗口先列出每组 `LocalPath` 和 `RemotePath`，再用一行 `[已处理/总数]` 进度条显示整体百分比，包含上传和跳过的文件；成功或失败后按任意键关闭窗口。启动失败会直接在 Unity 中报错，上传过程中的错误请查看命令行窗口。
+- 在设置面板选择 `configFilePath`，默认指向安装目录中的 `EasyFramework.SSH.Config.json`。配置文件路径可为绝对路径或相对于 Unity 工程根目录。面板可编辑连接参数，增删目录和文件映射，并保存到所选 JSON。执行前会安装或更新包内工具程序，保留已有配置。
+- **弹窗调用（默认）**：点击设置面板中的 `Execute`，选择菜单 `EasyFramework/Tools/SSHUploader - Execute`，或调用 `SSHUploader.Instance.Execute()`。会打开独立命令行窗口，Unity 不等待上传结束；进度及上传结果显示在命令行窗口中，结束后按任意键关闭。启动失败会直接在 Unity 中报错。
+- **同步调用**：选择菜单 `EasyFramework/Tools/SSHUploader - Execute Sync`，或调用 `SSHUploader.Instance.ExecuteSync()`。Unity 等待上传完成，并显示包含文件数量和百分比的不可取消进度弹窗；成功后返回，失败时抛出异常并关闭进度条。Unity 批处理模式不显示弹窗，上传完成后将输出写入 Unity 日志。
+- 两种调用都使用所选配置。可在 `Project Settings > EasyFramework Tools > CIBuilder` 分别勾选 `sshUploaderSync` 和 `sshUploaderWindow`；同时勾选会先同步上传，再启动一次弹窗上传。
 - 命令行也可直接运行：
 
 ```text
 EasyFramework.SSH.exe
 EasyFramework.SSH.exe --config <配置文件路径>
 EasyFramework.SSH.exe --config <配置文件路径> --pause
+EasyFramework.SSH.exe --config <配置文件路径> --progress
 ```
 
-不指定参数时读取可执行文件同级的 `EasyFramework.SSH.Config.json`。参数错误返回退出码 2；配置、连接或上传失败返回 1；成功返回 0。`--pause` 放在最后，仅在交互式命令行中等待按键；Unity 启动时会自动添加此参数。
+不指定参数时读取可执行文件同级的 `EasyFramework.SSH.Config.json`。参数错误返回退出码 2；配置、连接或上传失败返回 1；成功返回 0。`--pause` 放在最后，仅在交互式命令行中等待按键；Unity 弹窗启动时会自动添加此参数。`--progress` 输出供程序读取的进度事件，Unity 同步调用会自动添加；与 `--pause` 一起使用时放在其前面。
+
+## 从代码运行
+
+在 Editor 代码中引用 `EasyFramework.Editor`。根据需要选择一种调用方式：
+
+```csharp
+using EasyFramework.Editor;
+
+// 打开命令行窗口并立即返回。
+SSHUploader.Instance.Execute();
+```
+
+```csharp
+using EasyFramework.Editor;
+
+// 等待上传完成，Unity 编辑器显示进度；失败时抛出异常。
+SSHUploader.Instance.ExecuteSync();
+```
+
+这两个调用各自执行一次上传。`CIBuilder` 同时启用两个 SSH 选项时，也会分别调用一次。
 
 ## 配置
 
@@ -62,6 +85,6 @@ RemotePath: /uploads/DLC
 [12/30] [########------------]  40%
 ```
 
-工具不删除远端多余文件。上传过程中断时已上传或正在覆盖的文件不会回滚；修复问题后可再次运行，已完成且信息一致的文件会跳过。Unity 的 `ToolBase` 版本记录代表启动成功，不代表上传成功；实际结果以命令行窗口为准。
+工具不删除远端多余文件。上传过程中断时已上传或正在覆盖的文件不会回滚；修复问题后可再次运行，已完成且信息一致的文件会跳过。两种入口都经过 `ToolBase` 生命周期。同步调用仅在上传成功后保存版本；弹窗调用在启动成功后保存版本，实际上传结果以命令行窗口为准。
 
 源码：[SSHUploader.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploader.cs)、[SSHUploaderUtility.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploaderUtility.cs)、[SSHUploaderProvider.cs](../../EasyFramework/Editor/Provider/Tools/SSHUploaderProvider.cs)。

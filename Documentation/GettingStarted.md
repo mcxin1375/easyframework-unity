@@ -44,7 +44,7 @@ EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe --config <配置
 
 在 Unity 中也可通过 `Project Settings > EasyFramework Tools > ExcelImporter` 安装 Excel 工具和直接编辑所选 JSON，并运行 `EasyFramework/Tools/ExcelImporter - Execute`。该入口先导出到临时目录，再更新生成文件，保留目标目录中的其他文件和 `.meta`。完整设置见 [ExcelImporter](Editor/ExcelImporter.md)。
 
-在 `Project Settings > EasyFramework Tools > SSHUploader` 可安装 SSH 工具、编辑 FTP/SFTP 上传配置并执行；执行后在独立命令行窗口查看上传进度和结果，Unity 不会等待上传结束。工具按文件大小和修改时间跳过未变化的文件。工具目录内的 `EasyFramework.SSH.Config.example.json` 提供带中文说明的示例，详见 [SSHUploader](Editor/SSHUploader.md)。
+在 `Project Settings > EasyFramework Tools > SSHUploader` 可安装 SSH 工具、编辑 FTP/SFTP 上传配置并执行；默认执行后在独立命令行窗口查看上传进度和结果，Unity 不会等待上传结束；也可通过 `SSHUploader - Execute Sync` 同步等待上传，并在 Unity 中查看进度弹窗。工具按文件大小和修改时间跳过未变化的文件。工具目录内的 `EasyFramework.SSH.Config.example.json` 提供带中文说明的示例，详见 [SSHUploader](Editor/SSHUploader.md)。
 
 ## 2. 资源目录与请求
 

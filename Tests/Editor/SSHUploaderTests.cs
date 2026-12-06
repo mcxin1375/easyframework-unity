@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -130,6 +131,179 @@ namespace EasyFramework.Tests
             Assert.That(File.Exists(Path.Combine(_tools, "EasyFramework.SSH", "EasyFramework.SSH.exe")), Is.True);
             CollectionAssert.AreEqual(original, File.ReadAllBytes(_config));
             Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version));
+        }
+
+        [Test]
+        public void ExecuteSync_PropagatesFailureAndKeepsVersion()
+        {
+            var version = SSHUploader.Instance.Version.buildIndex;
+            var error = Assert.Throws<InvalidOperationException>(() => SSHUploader.Instance.ExecuteSync());
+            Assert.That(error.Message, Does.Contain("退出码 1").And.Contain("Host and Username are required"));
+            Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version));
+
+            using var server = new SSHUploaderFakeFtpServer(holdCompletion: true);
+            WriteFtpConfig(server.Port);
+            try
+            {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                SSHUploader.Instance.Execute();
+                timer.Stop();
+                Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+                Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version + 1));
+            }
+            finally
+            {
+                server.Release();
+                StopTestUploader();
+            }
+        }
+
+        [Test]
+        public void UploadSync_ReportsProgressOnCallingThreadBeforeUploadCompletes()
+        {
+            using var server = new SSHUploaderFakeFtpServer(holdCompletion: true);
+            WriteFtpConfig(server.Port);
+            using var received = new ManualResetEventSlim();
+            var release = Task.Run(() =>
+            {
+                var observed = received.Wait(TimeSpan.FromSeconds(8));
+                server.Release();
+                return observed;
+            });
+            var caller = Thread.CurrentThread.ManagedThreadId;
+            var events = new List<(string Message, float Value, int Thread)>();
+            Action<string, float> progress = (message, value) =>
+            {
+                events.Add((message, value, Thread.CurrentThread.ManagedThreadId));
+                if (message.StartsWith("已处理", StringComparison.Ordinal) && value > 0 && value < 1) received.Set();
+            };
+            try
+            {
+                var upload = typeof(SSHUploaderUtility).GetMethod("UploadSync", BindingFlags.NonPublic | BindingFlags.Static,
+                    null, new[] { typeof(SSHUploaderSettings), typeof(Action<string, float>) }, null);
+                upload.Invoke(null, new object[] { SSHUploaderSettings.Instance, progress });
+            }
+            finally { server.Release(); }
+
+            Assert.That(release.GetAwaiter().GetResult(), Is.True, "Progress was not reported before the server completed the upload.");
+            Assert.That(events.Exists(item => item.Message.StartsWith("已处理") && item.Message.Contains("%") && item.Value > 0 && item.Value < 1), Is.True);
+            Assert.That(events.Exists(item => item.Message.Contains("100%") && item.Value == 1), Is.True);
+            Assert.That(events.TrueForAll(item => item.Thread == caller), Is.True);
+            Assert.That(server.Uploads, Is.EqualTo(1));
+        }
+
+        [TestCase(true, false, 1)]
+        [TestCase(false, true, 1)]
+        [TestCase(true, true, 2)]
+        public void CIBuilder_RunsEachSelectedUploadMode(bool synchronous, bool window, int expectedUploads)
+        {
+            using var server = new SSHUploaderFakeFtpServer();
+            WriteFtpConfig(server.Port);
+            var settings = CIBuilderSettings.Instance;
+            var oldSettings = JsonUtility.ToJson(settings);
+            var ci = CIBuilder.Instance;
+            var ciPathField = typeof(ToolBase<CIBuilder>).GetField("ToolsPlatformPath");
+            var oldPath = ciPathField.GetValue(ci);
+            var oldVersion = new ToolVersion();
+            oldVersion.SetToolVersion(ci.Version);
+            try
+            {
+                ConfigureCIUploads(settings, synchronous, window);
+                ciPathField.SetValue(ci, Path.Combine(_root, "CIVersion"));
+                var version = SSHUploader.Instance.Version.buildIndex;
+                ci.Execute();
+                Assert.That(SpinWait.SpinUntil(() => server.Uploads == expectedUploads, TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version + expectedUploads));
+            }
+            finally
+            {
+                StopTestUploader();
+                JsonUtility.FromJsonOverwrite(oldSettings, settings);
+                ciPathField.SetValue(ci, oldPath);
+                ci.Version.SetToolVersion(oldVersion);
+            }
+        }
+
+        [Test]
+        public void MenuItems_RunBothUploadModes()
+        {
+            using var server = new SSHUploaderFakeFtpServer();
+            WriteFtpConfig(server.Port);
+            try
+            {
+                var version = SSHUploader.Instance.Version.buildIndex;
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Tools/SSHUploader - Execute Sync"), Is.True);
+                Assert.That(server.Uploads, Is.EqualTo(1));
+                Assert.That(EditorApplication.ExecuteMenuItem("EasyFramework/Tools/SSHUploader - Execute"), Is.True);
+                Assert.That(SpinWait.SpinUntil(() => server.Uploads == 2, TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version + 2));
+            }
+            finally { StopTestUploader(); }
+        }
+
+        [Test]
+        public void CIBuilder_SyncFailureStopsBeforeWindowAndKeepsVersions()
+        {
+            var settings = CIBuilderSettings.Instance;
+            var oldSettings = JsonUtility.ToJson(settings);
+            var ci = CIBuilder.Instance;
+            var ciPathField = typeof(ToolBase<CIBuilder>).GetField("ToolsPlatformPath");
+            var oldPath = ciPathField.GetValue(ci);
+            var oldVersion = new ToolVersion();
+            oldVersion.SetToolVersion(ci.Version);
+            try
+            {
+                ConfigureCIUploads(settings, true, true);
+                ciPathField.SetValue(ci, Path.Combine(_root, "CIVersion"));
+                var sshVersion = SSHUploader.Instance.Version.buildIndex;
+                var ciVersion = ci.Version.buildIndex;
+                Assert.Throws<InvalidOperationException>(() => ci.Execute());
+                Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(sshVersion));
+                Assert.That(ci.Version.buildIndex, Is.EqualTo(ciVersion));
+            }
+            finally
+            {
+                StopTestUploader();
+                JsonUtility.FromJsonOverwrite(oldSettings, settings);
+                ciPathField.SetValue(ci, oldPath);
+                ci.Version.SetToolVersion(oldVersion);
+            }
+        }
+
+        private static void ConfigureCIUploads(CIBuilderSettings settings, bool synchronous, bool window)
+        {
+            settings.assetImporter = false;
+            settings.excelImporter = false;
+            settings.assetCreator = false;
+            settings.assetBuilder = false;
+            settings.assetBundleBuilder = false;
+            settings.dlcBuilder = false;
+            settings.playerBuilder = false;
+            settings.sshUploaderSync = synchronous;
+            settings.sshUploaderWindow = window;
+        }
+
+        private void WriteFtpConfig(int port)
+        {
+            File.WriteAllBytes(Path.Combine(_root, "upload.dat"), new byte[256 * 1024]);
+            File.WriteAllText(_config, "{\"Protocol\":\"FTP\",\"Host\":\"127.0.0.1\",\"Port\":" + port +
+                ",\"Username\":\"user\",\"Password\":\"test\",\"Directories\":[],\"Files\":[{\"LocalPath\":\"upload.dat\",\"RemotePath\":\"upload.dat\"}]}");
+        }
+
+        private void StopTestUploader()
+        {
+            var executable = Path.Combine(_tools, "EasyFramework.SSH", "EasyFramework.SSH.exe");
+            foreach (var process in System.Diagnostics.Process.GetProcessesByName("EasyFramework.SSH"))
+            {
+                using (process)
+                {
+                    if (string.Equals(process.MainModule.FileName, executable, StringComparison.OrdinalIgnoreCase))
+                    {
+                        process.Kill();
+                        process.WaitForExit(5000);
+                    }
+                }
+            }
         }
 
         [Test]
