@@ -9,7 +9,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+#if !UNITY_WEBGL
 using System.Net.Http;
+#endif
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine.Networking;
@@ -219,7 +221,7 @@ namespace EasyFramework
                     bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.StreamingAssets;
                     long start = Stopwatch.GetTimestamp();
                     bool success = streamingAssets
-                        ? await DownloadStreamingAssetsFileAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
+                        ? await DownloadWithUnityWebRequestAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
                         : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);
                     long elapsed = Stopwatch.GetTimestamp() - start;
                     if (success && IsValidFile(tempFile, info))
@@ -241,7 +243,7 @@ namespace EasyFramework
             }
         }
 
-        private static async ETask<bool> DownloadStreamingAssetsFileAsync(string url, string file)
+        private static async ETask<bool> DownloadWithUnityWebRequestAsync(string url, string file)
         {
             var request = await ETask.UnityWebRequest(url);
             if (request == null || request.result != UnityWebRequest.Result.Success) return false;
@@ -259,6 +261,13 @@ namespace EasyFramework
             return request.downloadHandler.text;
         }
 
-        protected virtual ETask<bool> DownloadFileAsync(string url, string file) => Singleton<HttpClient>.Instance.DownloadAsync(url, file);
+        protected virtual ETask<bool> DownloadFileAsync(string url, string file)
+        {
+#if UNITY_WEBGL
+            return DownloadWithUnityWebRequestAsync(url, file);
+#else
+            return Singleton<HttpClient>.Instance.DownloadAsync(url, file);
+#endif
+        }
     }
 }

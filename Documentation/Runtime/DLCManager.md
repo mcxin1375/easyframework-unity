@@ -22,7 +22,7 @@
 
 按需下载与批量更新共用文件请求，相同目标文件的并发请求只下载一次，并遵循 `downloadParallel` 上限。内容下载到同目录临时文件，校验通过后替换目标；失败不覆盖原文件，也不会把半包标记为可用。下载失败返回 false 或空路径，可再次调用重试。
 
-在 `HotUpdate` 模式下，缺失资源从当前版本 CDN 下载；在 `StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
+在 `HotUpdate` 模式下，缺失资源从当前版本 CDN 下载；在 `StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。热更新模式下，WebGL Player 使用 `UnityWebRequest` 获取资源，再写入临时缓存文件；其他平台使用 `HttpClient` 流式写入。`StreamingAssets` 模式在所有平台都使用 `UnityWebRequest`。浏览器下载受 CORS 限制，CDN 需允许游戏页面来源访问。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
 
 `EasyFrameworkSettings.dlcDownloadLog` 控制 DLCManager 的逐文件下载完成日志，默认开启；也可在 `Project Settings > EasyFramework` 中修改。日志包含文件名、字节数和耗时（毫秒），资源文件还会显示原始资源名，例如：`DLC download: <文件名> (<资源名>), size: 1024 bytes, time: 12.34 ms`。版本文件、清单文件和资源文件的成功下载都会记录；StreamingAssets 读取并写入缓存按一次下载记录。资源文件校验通过并写入缓存后才输出成功日志，缓存命中、失败和同一文件的并发等待不会重复输出。耗时从实际请求开始计算，不包含排队和资源文件的后续校验。日志使用 `FDebug.Log`，因此还需在 `debugLevel` 中启用 `Log`；开关不控制其他诊断和错误日志。
 

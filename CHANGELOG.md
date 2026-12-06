@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-06
+
+### 修复
+
+- WebGL Player 的 DLC 热更新资源改用 UnityWebRequest 下载，避免使用不支持浏览器网络访问的 HttpClient。
+
 ## [1.0.5] - 2026-12-06
 
 ### 新增
