@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Text;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
@@ -34,31 +33,20 @@ namespace EasyFramework.Editor
         {
             if (Application.platform != RuntimePlatform.WindowsEditor)
                 throw new PlatformNotSupportedException("EasyFramework.SSH 当前仅提供 Windows x64 工具。");
-            if (!IsInstalled) Install();
+            Install();
             var configPath = ResolveConfigPath(settings.configFilePath);
             if (!File.Exists(configPath)) throw new FileNotFoundException("SSH 配置文件不存在。", configPath);
             var startInfo = new ProcessStartInfo
             {
                 FileName = Path.Combine(ToolDirectory, "EasyFramework.SSH.exe"),
                 WorkingDirectory = ToolDirectory,
-                Arguments = "--config " + ToolProcessUtility.Quote(configPath),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
+                Arguments = "--config " + ToolProcessUtility.Quote(configPath) + " --pause",
+                UseShellExecute = true,
+                CreateNoWindow = false,
+                WindowStyle = ProcessWindowStyle.Normal
             };
             using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("无法启动 EasyFramework.SSH。");
-            var outputTask = process.StandardOutput.ReadToEndAsync();
-            var errorTask = process.StandardError.ReadToEndAsync();
-            process.WaitForExit();
-            var output = outputTask.GetAwaiter().GetResult();
-            var error = errorTask.GetAwaiter().GetResult();
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"EasyFramework.SSH 上传失败（退出码 {process.ExitCode}）。\n{output}\n{error}");
-            if (!string.IsNullOrWhiteSpace(output)) Debug.Log(output);
-            if (!string.IsNullOrWhiteSpace(error)) Debug.LogWarning(error);
+            Debug.Log("已打开 EasyFramework.SSH 命令行窗口，请在窗口中查看上传进度和结果。");
         }
     }
 }

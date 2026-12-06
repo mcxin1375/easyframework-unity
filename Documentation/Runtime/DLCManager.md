@@ -22,7 +22,7 @@
 
 按需下载与批量更新共用文件请求，相同目标文件的并发请求只下载一次，并遵循 `downloadParallel` 上限。内容下载到同目录临时文件，校验通过后替换目标；失败不覆盖原文件，也不会把半包标记为可用。下载失败返回 false 或空路径，可再次调用重试。
 
-在 `DLC_CDN` 模式下，缺失资源从当前版本 CDN 下载；在 `DLC_StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
+在 `HotUpdate` 模式下，缺失资源从当前版本 CDN 下载；在 `StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
 
 新清单须通过 UID、资源名、文件名和长度校验，并成功保存后才替换内存中的版本；下载、解析或保存失败时保留旧清单及其资源服务器地址。更新失败仍返回错误，不会把旧清单的存在当作新版本更新成功。切换版本后路径直接来自当前清单，不保留上个版本的路径缓存。
 

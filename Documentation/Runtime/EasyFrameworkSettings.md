@@ -9,7 +9,7 @@
 | `appSettings` | 应用级设置来源，包含 `DLCBuilderUrl` 和 `DLCVersionUrl` 等项目配置 |
 | `abSuffix` | AssetBundle 文件后缀，默认 `.ab` |
 | `resLoaderEditorMode` | Editor 中是否使用编辑器资源桥接，默认 true |
-| `resLoaderMode` | DLC 使用 StreamingAssets 或 CDN |
+| `resLoaderMode` | `EResLoaderMode.StreamingAssets` 从底包读取资源，`EResLoaderMode.HotUpdate` 从 CDN 获取版本和资源 |
 | `resRequestAliveTime` | 无活跃持有者时的资源缓存时间，默认 60 秒；长期使用应传 IResRequest |
 | `dlcVersionIndex` | 底包记录的 DLC 版本索引 |
 | `downloadParallel` | DLC 下载并行数，默认 `3` |

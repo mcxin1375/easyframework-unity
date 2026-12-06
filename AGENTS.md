@@ -80,7 +80,7 @@ using EasyFramework.Editor;
 PlayerBuilder.Instance.Execute();
 ```
 
-使用 DLC_StreamingAssets 时，在 DLCBuilder 中确认 `copyToStreamingAssets` 开启，或执行 `CopyVersionToStreamingAssets` 菜单；`releaseVersion` 也在 DLCBuilder 中配置。AssetBuilder 会通过扩展执行 AssetBundleBuilder 和 DLCBuilder，因此 CIBuilder 中重复启用这些独立步骤可能导致重复构建。发布细节以工具文档为准。
+使用 StreamingAssets 时，在 DLCBuilder 中确认 `copyToStreamingAssets` 开启，或执行 `CopyVersionToStreamingAssets` 菜单；`releaseVersion` 也在 DLCBuilder 中配置。AssetBuilder 会通过扩展执行 AssetBundleBuilder 和 DLCBuilder，因此 CIBuilder 中重复启用这些独立步骤可能导致重复构建。发布细节以工具文档为准。
 
 也可以使用 Unity 菜单：
 

@@ -1,6 +1,6 @@
 # HybridCLRManager
 
-`IHybridCLRManager` 定义 HybridCLR 加载接口，安装 HybridCLR 9.x 后 Unity 自动编译 `EasyFramework.HybridCLR`；没有安装时不编译。通过 `FHybridCLR.Manager` 获取实现。Player 从 DLC 读取配置和程序集；`DLC_CDN` 模式从 CDN 下载，`DLC_StreamingAssets` 模式读取随 Player 打包的文件。Editor 实现从 `HybridCLRBuilder` 获取当前配置，并查找 Unity 已加载的程序集。
+`IHybridCLRManager` 定义 HybridCLR 加载接口，安装 HybridCLR 9.x 后 Unity 自动编译 `EasyFramework.HybridCLR`；没有安装时不编译。通过 `FHybridCLR.Manager` 获取实现。Player 从 DLC 读取配置和程序集；`HotUpdate` 模式从 CDN 下载，`StreamingAssets` 模式读取随 Player 打包的文件。Editor 实现从 `HybridCLRBuilder` 获取当前配置，并查找 Unity 已加载的程序集。
 
 ```csharp
 using EasyFramework.HybridCLR;
@@ -21,7 +21,7 @@ var manager = FHybridCLR.Manager;
 
 Builder 总是打包全部热更新 DLL，再生成包含 `allDlls`、`loadDlls`、元数据列表和入口信息的 `HybridCLRLoadConfig`。AssetBuilder 会依次触发 HybridCLRBuilder、AssetBundleBuilder 和 DLCBuilder；DLCBuilder 通过 `IDLCBuilderExtension.DataPath` 收集这些输出。`customLoadDlls` 为空时 `loadDlls` 等于 `allDlls`，否则只包含自定义启动列表；其他已打包程序集可通过 `LoadAssemblyAsync` 按需加载。
 
-`HybridCLRManager.EnterAsync()` 通过 `F.DLCManager` 读取 `HybridCLRLoadConfig.json`，获取元数据和 DLL 并调用配置的静态入口。入口必须是无参静态方法，返回类型只支持 `void` 或 `ETask`；返回 `ETask` 时会等待它完成后再返回 `Success`。其他返回类型会导致进入流程返回 `LoadError`。Player 先等待 `F.InitializeAsync()` 完成，并确保 DLC 清单包含对应文件。`DLC_StreamingAssets` 模式会从 `StreamingAssets/ResList` 读取打包文件并缓存到 DLC 下载目录，因此首次启动不依赖 CDN。Editor 实现读取 Builder 配置和已加载程序集，不依赖 DLC 初始化。
+`HybridCLRManager.EnterAsync()` 通过 `F.DLCManager` 读取 `HybridCLRLoadConfig.json`，获取元数据和 DLL 并调用配置的静态入口。入口必须是无参静态方法，返回类型只支持 `void` 或 `ETask`；返回 `ETask` 时会等待它完成后再返回 `Success`。其他返回类型会导致进入流程返回 `LoadError`。Player 先等待 `F.InitializeAsync()` 完成，并确保 DLC 清单包含对应文件。`StreamingAssets` 模式会从 `StreamingAssets/ResList` 读取打包文件并缓存到 DLC 下载目录，因此首次启动不依赖 CDN。Editor 实现读取 Builder 配置和已加载程序集，不依赖 DLC 初始化。
 
 进入失败后可以再次调用 `EnterAsync()`；已加载的程序集会保留在 `LoadAssemblies` 中，重试时直接复用，不会重复调用 `Assembly.Load`。进入成功后再次调用会返回 `Success`；正在进入时的重复调用返回 `LoadError`。
 

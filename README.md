@@ -1,6 +1,6 @@
 # EasyFramework for Unity
 
-EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.4`。
+EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.5`。
 
 [核心能力](#核心能力) · [快速开始](#快速开始) · [文档索引](#文档索引) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
@@ -68,7 +68,7 @@ URP 也是可选集成。安装 Universal RP 后自动编译 `EasyFramework.URP`
 
 安装后，可在 `Package Manager > Easy Framework > Samples` 导入 **EasyFramework Samples**。示例是按 Runtime 和 Editor 分类的简短代码，不包含独立运行场景；资源、URL 和构建配置由接入工程提供。参见 [示例说明](Documentation/Examples.md)。
 
-通过 Unity 菜单 `EasyFramework > Editor > Install Tools~` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；可执行文件的版本或内容不同时会更新，已有配置和其他文件会保留。当前提供 Windows x64 的 Excel 导出和 SSH 上传工具，需要 .NET 10 Runtime。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
+通过 Unity 菜单 `EasyFramework > Editor > Install Tools~` 可将配套工具安装到与 `Assets` 同级的 `EasyFramework.Tools`；可执行文件的版本或内容不同时会更新，已有配置和其他文件会保留。当前提供 Windows x64 的 Excel 导出和 SSH 上传工具，需要 .NET 10 Runtime；SSH 上传在独立命令行窗口显示进度。安装与使用说明见 [快速开始](Documentation/GettingStarted.md)。
 
 ### 2. 初始化并进入业务
 
@@ -115,7 +115,7 @@ Editor 默认使用资源桥接，可在不构建 Bundle 的情况下调试。Pl
 1. 在 `AssetBundleBuilder` 的 Build Directories 中配置资源目录。普通文件按文件分别打包，以 `.ab` 结尾的目录整体打包；会跳过 `Editor`、`.meta` 和配置的过滤项。多个 `IAssetBundleBuilderSettings` 的配置会合并、去重。
 2. 通过 `Create > EasyFramework > AppSettings` 创建应用配置，填写公司、产品、包标识、版本和 URL，并在 `Project Settings > EasyFramework` 中引用。
 3. 包内默认 PlayerBuilder 选项会使用当前 Build Target 和 Build Settings 中启用的场景；自定义参数可通过 `IPlayerBuilderOptions` 提供，并设置更靠前的 `Order`。
-4. 使用 `DLC_StreamingAssets` 时，DLCBuilder 的 `copyToStreamingAssets` 默认开启；也可手动执行 `EasyFramework/Tools/DLCBuilder - CopyVersionToStreamingAssets`。`releaseVersion` 留空时使用本次构建的版本。
+4. 使用 `StreamingAssets` 时，DLCBuilder 的 `copyToStreamingAssets` 默认开启；也可手动执行 `EasyFramework/Tools/DLCBuilder - CopyVersionToStreamingAssets`。`releaseVersion` 留空时使用本次构建的版本。
 5. 执行 `EasyFramework/Tools/PlayerBuilder - Execute`。
 
 PlayerBuilder 使用排序后优先级最高的 `IPlayerBuilderOptions` 提供构建参数；`applyAppSettings` 默认开启，会在构建前同步 AppSettings。需要更新资源时先单独执行 AssetBuilder。也可在 Editor 程序集中调用：

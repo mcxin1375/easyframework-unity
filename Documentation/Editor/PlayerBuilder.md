@@ -41,6 +41,6 @@ public static class GameBuild
 
 ## DLC StreamingAssets
 
-PlayerBuilder 不负责生成或复制 DLC。使用 `DLC_StreamingAssets` 时，在 DLCBuilder 中启用 `copyToStreamingAssets`，或先执行 `DLCBuilder - CopyVersionToStreamingAssets`；确认复制完成后再发布 Player。字段和默认行为见 [DLCBuilder](DLCBuilder.md)。
+PlayerBuilder 不负责生成或复制 DLC。使用 `StreamingAssets` 时，在 DLCBuilder 中启用 `copyToStreamingAssets`，或先执行 `DLCBuilder - CopyVersionToStreamingAssets`；确认复制完成后再发布 Player。字段和默认行为见 [DLCBuilder](DLCBuilder.md)。
 
 源码：[PlayerBuilder.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilder.cs)、[PlayerBuilderOptions.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderOptions.cs)、[IPlayerBuilderOptions.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/IPlayerBuilderOptions.cs)、[IPlayerBuilderReport.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/IPlayerBuilderReport.cs)、[PlayerBuilderSettings.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderSettings.cs)、[PlayerBuilderUtility.cs](../../EasyFramework/Editor/Tools/PlayerBuilder/PlayerBuilderUtility.cs)。

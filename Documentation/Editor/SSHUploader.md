@@ -6,15 +6,17 @@
 
 - 在 Unity 中选择 `EasyFramework > Editor > Install Tools~`，或者打开 `Project Settings > EasyFramework Tools > SSHUploader` 并点击 `Install`。工具安装在 Unity 工程根目录的 `EasyFramework.Tools/EasyFramework.SSH`。再次安装会更新版本或内容不同的 `.exe`，保留已有配置和其他文件。
 - 包内提供 Windows x64 单文件程序，运行需要 [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。
-- 在设置面板选择 `configFilePath`，默认指向安装目录中的 `EasyFramework.SSH.Config.json`。配置文件路径可为绝对路径或相对于 Unity 工程根目录。面板可编辑连接参数，增删目录和文件映射，并保存到所选 JSON；点击 `Execute` 或选择 `EasyFramework/Tools/SSHUploader - Execute` 开始上传，也可调用 `SSHUploader.Instance.Execute()`。未安装时执行会自动安装。
+- 在设置面板选择 `configFilePath`，默认指向安装目录中的 `EasyFramework.SSH.Config.json`。配置文件路径可为绝对路径或相对于 Unity 工程根目录。面板可编辑连接参数，增删目录和文件映射，并保存到所选 JSON；点击 `Execute` 或选择 `EasyFramework/Tools/SSHUploader - Execute` 开始上传，也可调用 `SSHUploader.Instance.Execute()`。执行前会安装或更新包内工具程序，保留已有配置。
+- 执行后会打开独立命令行窗口，Unity 不等待上传结束。窗口显示扫描、连接、当前文件序号、上传字节和百分比、跳过情况及最终结果；成功或失败后按任意键关闭窗口。启动失败会直接在 Unity 中报错，上传过程中的错误请查看命令行窗口。
 - 命令行也可直接运行：
 
 ```text
 EasyFramework.SSH.exe
 EasyFramework.SSH.exe --config <配置文件路径>
+EasyFramework.SSH.exe --config <配置文件路径> --pause
 ```
 
-不指定参数时读取可执行文件同级的 `EasyFramework.SSH.Config.json`。参数错误返回退出码 2；配置、连接或上传失败返回 1；成功返回 0。
+不指定参数时读取可执行文件同级的 `EasyFramework.SSH.Config.json`。参数错误返回退出码 2；配置、连接或上传失败返回 1；成功返回 0。`--pause` 放在最后，仅在交互式命令行中等待按键；Unity 启动时会自动添加此参数。
 
 ## 配置
 
@@ -52,6 +54,6 @@ EasyFramework.SSH.exe --config <配置文件路径>
 
 上传前先验证全部本地路径，再连接服务器。每个文件按大小和 UTC 修改时间（精确到秒）与远端比较；不同或远端不存在时上传，并将远端修改时间设为本地值。相同大小、同一秒修改时间的内容变化无法识别。FTP 服务器需要支持读取大小、读取和设置修改时间，才能可靠地跳过未变化文件。
 
-工具不删除远端多余文件。上传过程中断时已上传或正在覆盖的文件不会回滚；修复问题后可再次运行，已完成且信息一致的文件会跳过。`ToolBase` 仅在整个工具成功后保存本次工具版本。
+工具不删除远端多余文件。上传过程中断时已上传或正在覆盖的文件不会回滚；修复问题后可再次运行，已完成且信息一致的文件会跳过。Unity 的 `ToolBase` 版本记录代表启动成功，不代表上传成功；实际结果以命令行窗口为准。
 
 源码：[SSHUploader.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploader.cs)、[SSHUploaderUtility.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploaderUtility.cs)、[SSHUploaderProvider.cs](../../EasyFramework/Editor/Provider/Tools/SSHUploaderProvider.cs)。

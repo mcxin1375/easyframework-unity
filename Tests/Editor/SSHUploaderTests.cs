@@ -1,6 +1,10 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Reflection;
 using EasyFramework.Editor;
 using NUnit.Framework;
@@ -62,12 +66,67 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void Execute_InstallsToolAndPropagatesFailureWithoutChangingConfigOrVersion()
+        public void Upload_StartsExternalProcessWithoutWaitingForServer()
+        {
+            File.WriteAllText(Path.Combine(_root, "local.dat"), "fake data");
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            File.WriteAllText(_config, "{\"Protocol\":\"SFTP\",\"Host\":\"127.0.0.1\",\"Port\":" + port + ",\"Username\":\"user\",\"Password\":\"test\",\"Directories\":[],\"Files\":[{\"LocalPath\":\"local.dat\",\"RemotePath\":\"/local.dat\"}]}");
+            using var accepted = new ManualResetEventSlim();
+            var server = Task.Run(() =>
+            {
+                try
+                {
+                    using var client = listener.AcceptTcpClient();
+                    accepted.Set();
+                    Thread.Sleep(5000);
+                }
+                catch (SocketException) { }
+            });
+            var executable = Path.Combine(_tools, "EasyFramework.SSH", "EasyFramework.SSH.exe");
+            var installedConfig = Path.Combine(_tools, "EasyFramework.SSH", "EasyFramework.SSH.Config.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(executable));
+            File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), executable);
+            File.WriteAllText(installedConfig, "existing configuration");
+            try
+            {
+                Exception failure = null;
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                try { SSHUploader.Instance.Execute(); }
+                catch (Exception ex) { failure = ex; }
+                timer.Stop();
+                TestContext.WriteLine($"启动返回耗时：{timer.Elapsed.TotalMilliseconds:F0} ms");
+                Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "Unity waited for the remote server.");
+                Assert.That(failure, Is.Null);
+                Assert.That(accepted.Wait(TimeSpan.FromSeconds(3)), Is.True, "The tool did not connect to the test server.");
+                Assert.That(File.ReadAllText(installedConfig), Is.EqualTo("existing configuration"));
+            }
+            finally
+            {
+                listener.Stop();
+                foreach (var process in System.Diagnostics.Process.GetProcessesByName("EasyFramework.SSH"))
+                {
+                    using (process)
+                    {
+                        if (string.Equals(process.MainModule.FileName, executable, StringComparison.OrdinalIgnoreCase))
+                        {
+                            process.Kill();
+                            process.WaitForExit(5000);
+                        }
+                    }
+                }
+                server.Wait(TimeSpan.FromSeconds(6));
+            }
+        }
+
+        [Test]
+        public void Execute_RejectsMissingConfigWithoutChangingConfigOrVersion()
         {
             var original = File.ReadAllBytes(_config);
+            SSHUploaderSettings.Instance.configFilePath = Path.Combine(_root, "missing.json");
             var version = SSHUploader.Instance.Version.buildIndex;
-            var exception = Assert.Throws<InvalidOperationException>(() => SSHUploader.Instance.Execute());
-            Assert.That(exception.Message, Does.Contain("退出码 1").And.Contain("Host and Username are required"));
+            Assert.Throws<FileNotFoundException>(() => SSHUploader.Instance.Execute());
             Assert.That(File.Exists(Path.Combine(_tools, "EasyFramework.SSH", "EasyFramework.SSH.exe")), Is.True);
             CollectionAssert.AreEqual(original, File.ReadAllBytes(_config));
             Assert.That(SSHUploader.Instance.Version.buildIndex, Is.EqualTo(version));

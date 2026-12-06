@@ -14,7 +14,7 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.4`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.5`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
@@ -44,7 +44,7 @@ EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe --config <配置
 
 在 Unity 中也可通过 `Project Settings > EasyFramework Tools > ExcelImporter` 安装 Excel 工具和直接编辑所选 JSON，并运行 `EasyFramework/Tools/ExcelImporter - Execute`。该入口先导出到临时目录，再更新生成文件，保留目标目录中的其他文件和 `.meta`。完整设置见 [ExcelImporter](Editor/ExcelImporter.md)。
 
-在 `Project Settings > EasyFramework Tools > SSHUploader` 可安装 SSH 工具、编辑 FTP/SFTP 上传配置并执行；它按文件大小和修改时间跳过未变化的文件。工具目录内的 `EasyFramework.SSH.Config.example.json` 提供带中文说明的示例，详见 [SSHUploader](Editor/SSHUploader.md)。
+在 `Project Settings > EasyFramework Tools > SSHUploader` 可安装 SSH 工具、编辑 FTP/SFTP 上传配置并执行；执行后在独立命令行窗口查看上传进度和结果，Unity 不会等待上传结束。工具按文件大小和修改时间跳过未变化的文件。工具目录内的 `EasyFramework.SSH.Config.example.json` 提供带中文说明的示例，详见 [SSHUploader](Editor/SSHUploader.md)。
 
 ## 2. 资源目录与请求
 
@@ -108,7 +108,7 @@ public sealed class HelloWindow : Window
 1. 通过 Create > EasyFramework > AppSettings 创建配置，设置公司、产品、App Name、包标识、版本、Build Index、DLCBuilder URL 和 DLCVersion URL。
 2. 在 Project Settings > EasyFramework 的 App Settings 字段引用配置。
 3. 包内已提供默认 PlayerBuilder 选项，使用当前 Build Target 和 Build Settings 中启用的场景；需要自定义 `BuildPlayerOptions` 时，实现 `IPlayerBuilderOptions` 并设置比默认选项更靠前的 `Order`。
-4. `DLC_StreamingAssets` 模式下，DLCBuilder 的 `copyToStreamingAssets` 默认开启，会在构建时复制所选版本；`releaseVersion` 留空使用本次版本，也可手动执行 `DLCBuilder - CopyVersionToStreamingAssets`。
+4. `StreamingAssets` 模式下，DLCBuilder 的 `copyToStreamingAssets` 默认开启，会在构建时复制所选版本；`releaseVersion` 留空使用本次版本，也可手动执行 `DLCBuilder - CopyVersionToStreamingAssets`。
 5. 执行 EasyFramework/Tools/PlayerBuilder - Execute。
 
 ```csharp

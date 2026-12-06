@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-06
+
 ### 新增
 
 - 新增 FTP/SFTP 上传工具 EasyFramework.SSH 和 SSHUploader 设置面板，按文件大小及修改时间增量上传；附带带中文注释的示例配置。
@@ -10,6 +12,18 @@
 
 - URP UI 摄像机适配拆分至可选的 `EasyFramework.URP` 程序集，安装 Universal RP 后自动生效；核心和 Profiler 不再引用 URP，移除 `EF_URP` 编译符号。默认 UI Root 在运行时按需添加 URP 摄像机组件。
 - Install Tools~ 更新版本或内容有差异的可执行文件，并保留已有配置和其他文件。
+- SSHUploader 在独立命令行窗口执行并显示上传进度，Unity 不再等待上传结束；工具版本记录表示启动成功，不代表上传成功。
+- HybridCLR 的 `PreDownloadAsync` 默认预加载元数据和启动程序集，可传入 `false` 只准备文件。
+- Excel 导出器生成的 `TableLoader` 改为返回独立的加载实例，由业务代码管理。
+- 资源加载模式 `EResLoaderMode.DLC_StreamingAssets` 和 `DLC_CDN` 分别更名为 `StreamingAssets` 和 `HotUpdate`。
+- UPM 包版本更新至 `1.0.5`。
+
+### 升级提示
+
+- 将代码中的 `EResLoaderMode.DLC_StreamingAssets` 和 `EResLoaderMode.DLC_CDN` 分别改为 `EResLoaderMode.StreamingAssets` 和 `EResLoaderMode.HotUpdate`；枚举值顺序未变。
+- `IHybridCLRManager.PreDownloadAsync()` 现在默认预加载；需要保持只下载文件的行为时传入 `false`。自定义 `IHybridCLRManager` 实现也需要更新该方法签名。
+- 重新导出 Excel 后，将 `TableLoader.LoadInstanceFromFile`、`LoadInstanceFromText` 和 `Instance` 迁移至返回对象的 `LoadFromFile` 或 `LoadFromText`，并由业务持有返回值。
+- 更新框架后可重新执行 `Install Tools~` 更新配套程序；已有配置文件会保留。
 
 ## [1.0.4] - 2026-12-06
 

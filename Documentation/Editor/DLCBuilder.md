@@ -35,7 +35,7 @@ DLC 独立分包下载暂不可用，不能将基础版本构建等同于完整�
 
 `copyToStreamingAssets` 为 true 时，Utility 在本次 DLC 发布中一起准备 releaseVersion 对应的底包；空值选择本次构建。新设置默认为 true，旧的 `copyVersionToStreamingAssets` 序列化值不会自动迁移。手动菜单也使用相同校验与暂存复制逻辑，并刷新 AssetDatabase。
 
-复制目标为 EasyFrameworkSettings.StreamingAssetsDLCPath，固定为 StreamingAssets/ResList。先验证版本元数据、清单 UID、每个文件的长度和 MD5，将所需文件平铺到暂存目录并复核，再替换目标。无效版本或复制失败会保留原底包，构建明确失败。DLC Utility 将本次版本目录、LatestVersion、历史列表、历史裁剪和自动复制的底包作为同一组文件显式替换；替换中失败仅恢复本组产物。Utility 已经成功返回后，后续工具或 After 回调失败不撤销已完成发布。使用 DLC_StreamingAssets 的 Player 发布前需要完成此步骤。PlayerBuilder 不会自动运行 AssetBuilder，可在 DLCBuilder 中开启自动复制。
+复制目标为 EasyFrameworkSettings.StreamingAssetsDLCPath，固定为 StreamingAssets/ResList。先验证版本元数据、清单 UID、每个文件的长度和 MD5，将所需文件平铺到暂存目录并复核，再替换目标。无效版本或复制失败会保留原底包，构建明确失败。DLC Utility 将本次版本目录、LatestVersion、历史列表、历史裁剪和自动复制的底包作为同一组文件显式替换；替换中失败仅恢复本组产物。Utility 已经成功返回后，后续工具或 After 回调失败不撤销已完成发布。使用 StreamingAssets 的 Player 发布前需要完成此步骤。PlayerBuilder 不会自动运行 AssetBuilder，可在 DLCBuilder 中开启自动复制。
 
 ## 扩展
 
