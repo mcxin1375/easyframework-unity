@@ -15,6 +15,9 @@ namespace EasyFramework
         AudioObject PlayAudio(string clipName, bool isLoop = false);
         AudioObject PlayMusic(string clipName, bool isLoop = false);
         AudioObject Play(string clipName, bool loop, EAudioType audioType);
+        ETask<AudioObject> PlayAudioAsync(string clipName, bool isLoop = false);
+        ETask<AudioObject> PlayMusicAsync(string clipName, bool isLoop = false);
+        ETask<AudioObject> PlayAsync(string clipName, bool loop, EAudioType audioType);
 
         int GetClipCount(string clipName);
         bool IsPlaying(string clipName);

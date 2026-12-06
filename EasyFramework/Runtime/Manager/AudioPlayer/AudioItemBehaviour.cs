@@ -42,13 +42,18 @@ namespace EasyFramework
 
         public void Play(string resName, EAudioType channel)
         {
+            Play(resName, LoadAudioClip(resName), channel);
+        }
+
+        internal void Play(string resName, AudioClip clip, EAudioType channel)
+        {
             _uid = Guid.NewGuid();
             
             transform.name = resName;
             audioName = resName;
             audioType = channel;
             
-            audioSource.clip = LoadAudioClip(resName);
+            audioSource.clip = clip;
             if (audioSource.clip == null)
             {
                 FDebug.LogError($"player audio error: {resName}");

@@ -16,7 +16,7 @@
 | [WindowExample.cs](../Samples~/Runtime/WindowExample.cs) | 同名预制体、`IWindowUI` 自动绑定与组件、一至三个 `ITParams` 参数及 UI 组合、Resources 路径和 WindowManager 操作 |
 | [ResourceExample.cs](../Samples~/Runtime/ResourceExample.cs) | Bundle、资产与实例的同步 / 异步加载、批量实例、状态和依赖查询、资源场景原语与请求配对释放 |
 | [PoolExample.cs](../Samples~/Runtime/PoolExample.cs) | 对象池创建、预加载、租出、归还和指定 / 全局销毁 |
-| [AudioExample.cs](../Samples~/Runtime/AudioExample.cs) | 音效、音乐和频道播放，句柄停止、播放查询、频道音量与静音 |
+| [AudioExample.cs](../Samples~/Runtime/AudioExample.cs) | 异步播放音效、音乐和指定频道，句柄停止、播放查询、频道音量与静音 |
 | [SceneExample.cs](../Samples~/Runtime/SceneExample.cs) | 场景同步 / 异步加载、卸载、进度与状态查询、激活和根对象查询 |
 | [SpriteExample.cs](../Samples~/Runtime/SpriteExample.cs) | 按名或指定图集获取 Sprite、图集加载、引用清理与指定 / 全局释放 |
 | [ShaderExample.cs](../Samples~/Runtime/ShaderExample.cs) | Shader 资源同步 / 异步加载和按名查询 |

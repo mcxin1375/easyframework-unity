@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -14,12 +16,23 @@ namespace EasyFramework.Tests
     {
         private Sandbox _sandbox;
         private IDebugger _originalDebugger;
+        private TestDebugger _debugger;
+        private bool _originalDownloadLog;
+        private EDebugLevel _originalDebugLevel;
+        private EResLoaderMode _originalResLoaderMode;
 
         [SetUp]
         public void SetUp()
         {
             _originalDebugger = FDebug.Debugger;
-            FDebug.Debugger = new TestDebugger();
+            _debugger = new TestDebugger();
+            FDebug.Debugger = _debugger;
+            _originalDebugLevel = FDebug.DebugLevel;
+            FDebug.DebugLevel |= EDebugLevel.Log;
+            _originalDownloadLog = EasyFrameworkSettings.Instance.dlcDownloadLog;
+            _originalResLoaderMode = EasyFrameworkSettings.Instance.resLoaderMode;
+            EasyFrameworkSettings.Instance.dlcDownloadLog = false;
+            EasyFrameworkSettings.Instance.resLoaderMode = EResLoaderMode.HotUpdate;
             _sandbox = new Sandbox();
         }
 
@@ -27,7 +40,13 @@ namespace EasyFramework.Tests
         public void TearDown()
         {
             try { _sandbox.Dispose(); }
-            finally { FDebug.Debugger = _originalDebugger; }
+            finally
+            {
+                EasyFrameworkSettings.Instance.dlcDownloadLog = _originalDownloadLog;
+                EasyFrameworkSettings.Instance.resLoaderMode = _originalResLoaderMode;
+                FDebug.DebugLevel = _originalDebugLevel;
+                FDebug.Debugger = _originalDebugger;
+            }
         }
 
         [Test]
@@ -236,6 +255,139 @@ namespace EasyFramework.Tests
             Assert.That(_sandbox.DownloadCount, Is.Zero);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Download_LogSwitch_ReportsSuccessfulFilesOnce(bool enabled) => Complete(Download_LogSwitch_ReportsSuccessfulFilesOnceAsync(enabled));
+
+        private async Task Download_LogSwitch_ReportsSuccessfulFilesOnceAsync(bool enabled)
+        {
+            var info = _sandbox.File("Cube.ab", "good");
+            await _sandbox.Initialize(info);
+            EasyFrameworkSettings.Instance.dlcDownloadLog = enabled;
+
+            Assert.That(await _sandbox.Updater.DownloadAsync(info.resName), Is.True);
+            Assert.That(await _sandbox.Updater.DownloadAsync(info.resName), Is.True);
+
+            var logs = _debugger.Logs.FindAll(message => message.StartsWith("DLC download:"));
+            Assert.That(logs.Count, Is.EqualTo(enabled ? 1 : 0));
+            if (!enabled) return;
+            Assert.That(logs[0], Does.Contain(info.fileName).And.Contain(info.resName));
+            Assert.That(logs[0], Does.Contain($"size: {info.length} bytes").And.Contain("time:").And.EndWith(" ms"));
+        }
+
+        [Test]
+        public void Download_InvalidFile_DoesNotLogSuccessBeforeRetry() => Complete(Download_InvalidFile_DoesNotLogSuccessBeforeRetryAsync());
+
+        private async Task Download_InvalidFile_DoesNotLogSuccessBeforeRetryAsync()
+        {
+            var info = _sandbox.File("Cube.ab", "good");
+            await _sandbox.Initialize(info);
+            EasyFrameworkSettings.Instance.dlcDownloadLog = true;
+            _sandbox.DownloadContentOverride = "evil";
+
+            Assert.That(await _sandbox.Updater.DownloadAsync(info.resName), Is.False);
+            Assert.That(_debugger.Logs.FindAll(message => message.StartsWith("DLC download:")), Is.Empty);
+            _sandbox.DownloadContentOverride = null;
+            Assert.That(await _sandbox.Updater.DownloadAsync(info.resName), Is.True);
+            Assert.That(_debugger.Logs.FindAll(message => message.StartsWith("DLC download:")).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Update_LogsEachDownloadedFile() => Complete(Update_LogsEachDownloadedFileAsync());
+
+        private async Task Update_LogsEachDownloadedFileAsync()
+        {
+            var first = _sandbox.File("Cube.ab", "first");
+            var second = _sandbox.File("Other.ab", "second");
+            await _sandbox.Initialize(first, second);
+            EasyFrameworkSettings.Instance.dlcDownloadLog = true;
+
+            Assert.That(await _sandbox.Updater.UpdateAsync(), Is.EqualTo(DLCUpdater.EResult.Success));
+
+            var logs = _debugger.Logs.FindAll(message => message.StartsWith("DLC download:"));
+            Assert.That(logs.Count, Is.EqualTo(2));
+            Assert.That(logs.Exists(message => message.Contains(first.fileName)), Is.True);
+            Assert.That(logs.Exists(message => message.Contains(second.fileName)), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Download_LogMeasuresTimeSpentWaitingForTransfer()
+        {
+            var info = _sandbox.File("Cube.ab", "good");
+            Complete(_sandbox.Initialize(info));
+            EasyFrameworkSettings.Instance.dlcDownloadLog = true;
+            _sandbox.DownloadGate = new TaskCompletionSource<bool>();
+            var download = ToTask(_sandbox.Updater.DownloadAsync(info.resName));
+            var wait = System.Diagnostics.Stopwatch.StartNew();
+            while (wait.ElapsedMilliseconds < 50) yield return null;
+            _sandbox.DownloadGate.SetResult(true);
+            yield return AwaitCompletion(download);
+            Assert.That(download.GetAwaiter().GetResult(), Is.True);
+
+            var log = _debugger.Logs.Find(message => message.StartsWith("DLC download:"));
+            Assert.That(log, Is.Not.Null);
+            var time = log.Substring(log.LastIndexOf("time:", StringComparison.Ordinal) + "time:".Length).Trim();
+            var milliseconds = double.Parse(time.Substring(0, time.Length - " ms".Length), CultureInfo.CurrentCulture);
+            Assert.That(milliseconds, Is.GreaterThanOrEqualTo(40));
+        }
+
+        [UnityTest]
+        public IEnumerator Download_StreamingAssets_LogsOneSuccessfulFile()
+        {
+            var info = _sandbox.File("Cube.ab", "good");
+            Complete(_sandbox.Initialize(info));
+            var sourceDirectory = Path.Combine(_sandbox.Parent, "StreamingAssets");
+            Directory.CreateDirectory(sourceDirectory);
+            System.IO.File.WriteAllText(Path.Combine(sourceDirectory, info.fileName), "good");
+            var settings = EasyFrameworkSettings.Instance;
+            var setter = typeof(EasyFrameworkSettings).GetProperty("StreamingAssetsDLCPath").GetSetMethod(true);
+            var originalPath = settings.StreamingAssetsDLCPath;
+            try
+            {
+                setter.Invoke(settings, new object[] { new Uri(sourceDirectory + Path.DirectorySeparatorChar).AbsoluteUri.TrimEnd('/') });
+                settings.resLoaderMode = EResLoaderMode.StreamingAssets;
+                settings.dlcDownloadLog = true;
+                var download = ToTask(_sandbox.Updater.DownloadAsync(info.resName));
+                var tick = typeof(ETask).GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic);
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (!download.IsCompleted && DateTime.UtcNow < deadline)
+                {
+                    tick.Invoke(null, null);
+                    yield return null;
+                }
+
+                Assert.That(download.IsCompleted, Is.True);
+                Assert.That(download.GetAwaiter().GetResult(), Is.True);
+                var logs = _debugger.Logs.FindAll(message => message.StartsWith("DLC download:"));
+                Assert.That(logs.Count, Is.EqualTo(1));
+                Assert.That(logs[0], Does.Contain(info.fileName).And.Contain($"size: {info.length} bytes"));
+            }
+            finally { setter.Invoke(settings, new object[] { originalPath }); }
+        }
+
+        [UnityTest]
+        public IEnumerator Initialize_ManifestDownload_UsesDownloadFlowAndEmitsLog()
+        {
+            var manifestFile = Path.Combine(_sandbox.Parent, "remote-manifest.json");
+            System.IO.File.WriteAllText(manifestFile, ConfigHelper.ToJson(_sandbox.Manifest()));
+            EasyFrameworkSettings.Instance.dlcDownloadLog = true;
+            var updater = new ManifestDownloadUpdater(_sandbox.Root);
+            var initialize = ToTask(updater.InitializeAsync(new Uri(manifestFile).AbsoluteUri));
+            var tick = typeof(ETask).GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic);
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!initialize.IsCompleted && DateTime.UtcNow < deadline)
+            {
+                tick.Invoke(null, null);
+                yield return null;
+            }
+
+            Assert.That(initialize.IsCompleted, Is.True);
+            Assert.That(initialize.GetAwaiter().GetResult(), Is.True);
+            var logs = _debugger.Logs.FindAll(message => message.StartsWith("DLC download:"));
+            Assert.That(logs.Count, Is.EqualTo(1));
+            Assert.That(logs[0], Does.Contain("remote-manifest.json").And.Contain($"size: {new FileInfo(manifestFile).Length} bytes"));
+        }
+
         [UnityTest]
         public IEnumerator Download_ConcurrentOnDemandConsumers_ShareOneFileRequest() => AwaitCompletion(Download_ConcurrentConsumers_ShareOneFileRequestAsync(false));
 
@@ -246,6 +398,7 @@ namespace EasyFramework.Tests
         {
             var info = _sandbox.File("Cube.ab", "good");
             await _sandbox.Initialize(info);
+            EasyFrameworkSettings.Instance.dlcDownloadLog = true;
             _sandbox.DownloadGate = new TaskCompletionSource<bool>();
             var first = ToTask(_sandbox.Updater.DownloadAsync(info.resName));
             Task<DLCUpdater.EResult> batch = includeBatch ? ToTask(_sandbox.Updater.UpdateAsync()) : null;
@@ -258,6 +411,7 @@ namespace EasyFramework.Tests
             Assert.That(requestsBeforeCompletion, Is.EqualTo(1));
             Assert.That(_sandbox.DownloadCount, Is.EqualTo(1));
             Assert.That(_sandbox.Updater.Exists(info.resName), Is.True);
+            Assert.That(_debugger.Logs.FindAll(message => message.StartsWith("DLC download:")).Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -447,10 +601,18 @@ namespace EasyFramework.Tests
         // Expected network/manifest errors are outcomes under test, not Unity console failures.
         private sealed class TestDebugger : IDebugger
         {
-            public void Log(string message) { }
+            public readonly List<string> Logs = new List<string>();
+            public void Log(string message) => Logs.Add(message);
             public void LogWarning(string message) { }
             public void LogError(string message) { }
             public void LogException(Exception exception) { }
+        }
+
+        private sealed class ManifestDownloadUpdater : DLCUpdater
+        {
+            public ManifestDownloadUpdater(string root) : base(root) { }
+            protected override string VersionUid => "v1";
+            protected override string ServerUrl => "https://example.invalid/dlc";
         }
 
         private sealed class Sandbox : IDisposable

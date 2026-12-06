@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -216,13 +217,17 @@ namespace EasyFramework
                 {
                     tempFile = FileHelper.CreateDownloadTempPath(file);
                     bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.StreamingAssets;
+                    long start = Stopwatch.GetTimestamp();
                     bool success = streamingAssets
                         ? await DownloadStreamingAssetsFileAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
                         : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);
+                    long elapsed = Stopwatch.GetTimestamp() - start;
                     if (success && IsValidFile(tempFile, info))
                     {
                         FileHelper.ReplaceFileFromTemp(tempFile, file);
                         result = file;
+                        if (EasyFrameworkSettings.Instance.dlcDownloadLog)
+                            FDebug.Log($"DLC download: {info.fileName} ({info.resName}), size: {info.length} bytes, time: {elapsed * 1000d / Stopwatch.Frequency:F2} ms");
                     }
                 }
             }
@@ -246,8 +251,12 @@ namespace EasyFramework
 
         protected virtual async ETask<string> LoadTextAsync(string url)
         {
+            long start = Stopwatch.GetTimestamp();
             var request = await ETask.UnityWebRequest(url);
-            return request != null && request.result == UnityWebRequest.Result.Success ? request.downloadHandler.text : null;
+            if (request == null || request.result != UnityWebRequest.Result.Success) return null;
+            if (EasyFrameworkSettings.Instance.dlcDownloadLog)
+                FDebug.Log($"DLC download: {Path.GetFileName(request.uri.LocalPath)}, size: {request.downloadedBytes} bytes, time: {(Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency:F2} ms");
+            return request.downloadHandler.text;
         }
 
         protected virtual ETask<bool> DownloadFileAsync(string url, string file) => Singleton<HttpClient>.Instance.DownloadAsync(url, file);

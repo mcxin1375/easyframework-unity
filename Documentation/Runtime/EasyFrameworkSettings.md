@@ -12,6 +12,7 @@
 | `resLoaderMode` | `EResLoaderMode.StreamingAssets` 从底包读取资源，`EResLoaderMode.HotUpdate` 从 CDN 获取版本和资源 |
 | `resRequestAliveTime` | 无活跃持有者时的资源缓存时间，默认 60 秒；长期使用应传 IResRequest |
 | `dlcVersionIndex` | 底包记录的 DLC 版本索引 |
+| `dlcDownloadLog` | 是否输出 DLC 文件下载完成日志，默认 `true`；日志还受 `debugLevel` 的 `Log` 级别控制 |
 | `downloadParallel` | DLC 下载并行数，默认 `3` |
 | `unzipParallel` | 保留字段，当前没有启用的框架解压模块使用它 |
 | `maxRetryCount` / `retryDelayMs` | 下载重试参数 |

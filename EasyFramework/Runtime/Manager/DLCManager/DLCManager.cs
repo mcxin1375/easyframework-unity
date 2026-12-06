@@ -5,6 +5,8 @@
 //----------------------------------------------------------------*/
 
 using System;
+using System.Diagnostics;
+using System.IO;
 using UnityEngine.Networking;
 
 namespace EasyFramework
@@ -84,12 +86,15 @@ namespace EasyFramework
 
         public async ETask<bool> InitVersionAsync(string versionUrl)
         {
+            long start = Stopwatch.GetTimestamp();
             var webRequest = await ETask.UnityWebRequest(versionUrl);
             if (webRequest.result != UnityWebRequest.Result.Success)
             {
                 FDebug.LogError($"AppVersionUrl: {versionUrl}\nresult: {webRequest.result}");
                 return false;
             }
+            if (EasyFrameworkSettings.Instance.dlcDownloadLog)
+                FDebug.Log($"DLC download: {Path.GetFileName(webRequest.uri.LocalPath)}, size: {webRequest.downloadedBytes} bytes, time: {(Stopwatch.GetTimestamp() - start) * 1000d / Stopwatch.Frequency:F2} ms");
             FDebug.Log($"AppVersionUrl: {versionUrl}\n{webRequest.downloadHandler.text}");
             
             var dlcVersion = ConfigHelper.LoadFromText<DLCVersion>(webRequest.downloadHandler.text);

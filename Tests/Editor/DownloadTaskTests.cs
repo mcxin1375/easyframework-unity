@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -123,6 +124,44 @@ namespace EasyFramework.Tests
             Assert.That(Directory.GetFiles(_directory, "*.download"), Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator DLCVersionRequest_LogsDownloadedFileAndSize()
+        {
+            var originalDebugger = FDebug.Debugger;
+            var originalLevel = FDebug.DebugLevel;
+            var settings = EasyFrameworkSettings.Instance;
+            bool originalLog = settings.dlcDownloadLog;
+            int originalIndex = settings.dlcVersionIndex;
+            var debugger = new RecordingDebugger();
+            FDebug.Debugger = debugger;
+            FDebug.DebugLevel |= EDebugLevel.Log | EDebugLevel.LogError;
+            try
+            {
+                settings.dlcVersionIndex = 1;
+                File.WriteAllText(_source, "{\"versionIndex\":2,\"versionName\":\"test\",\"versionUid\":\"test\"}");
+                settings.dlcDownloadLog = false;
+                bool success = true;
+                yield return Run(((DLCManager)F.DLCManager).InitVersionAsync(new Uri(_source).AbsoluteUri), value => success = value);
+                Assert.That(success, Is.False);
+                Assert.That(debugger.Errors.Exists(message => message.Contains("version too low")), Is.True);
+                Assert.That(debugger.Logs.FindAll(message => message.StartsWith("DLC download:")), Is.Empty);
+
+                settings.dlcDownloadLog = true;
+                yield return Run(((DLCManager)F.DLCManager).InitVersionAsync(new Uri(_source).AbsoluteUri), value => success = value);
+                Assert.That(success, Is.False);
+                var logs = debugger.Logs.FindAll(message => message.StartsWith("DLC download:"));
+                Assert.That(logs.Count, Is.EqualTo(1));
+                Assert.That(logs[0], Does.Contain("source.bin").And.Contain($"size: {new FileInfo(_source).Length} bytes").And.Contain("time:").And.EndWith(" ms"));
+            }
+            finally
+            {
+                settings.dlcDownloadLog = originalLog;
+                settings.dlcVersionIndex = originalIndex;
+                FDebug.DebugLevel = originalLevel;
+                FDebug.Debugger = originalDebugger;
+            }
+        }
+
         private static IEnumerator Run(ETask<bool> task, Action<bool> result)
         {
             bool completed = false;
@@ -169,6 +208,16 @@ namespace EasyFramework.Tests
         {
             public int Index = -1;
             public void OnProgress(int requestIndex, ulong bytesReceived) => Index = requestIndex;
+        }
+
+        private sealed class RecordingDebugger : IDebugger
+        {
+            public readonly List<string> Logs = new List<string>();
+            public readonly List<string> Errors = new List<string>();
+            public void Log(string message) => Logs.Add(message);
+            public void LogWarning(string message) { }
+            public void LogError(string message) => Errors.Add(message);
+            public void LogException(Exception exception) { }
         }
     }
 }

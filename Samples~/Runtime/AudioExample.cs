@@ -12,19 +12,19 @@ namespace EasyFramework.Samples.Modules
         public static async ETask<AudioObject> PlayAsync(string clipName, bool loop, EAudioType channel)
         {
             await F.InitializeAsync();
-            return F.AudioPlayer.Play(clipName, loop, channel);
+            return await F.AudioPlayer.PlayAsync(clipName, loop, channel);
         }
 
         public static async ETask<AudioObject> PlayMusicAsync(string resourceName = "MyMusic", bool loop = false)
         {
             await F.InitializeAsync();
-            return F.AudioPlayer.PlayMusic(resourceName, loop);
+            return await F.AudioPlayer.PlayMusicAsync(resourceName, loop);
         }
 
         public static async ETask<AudioObject> PlayEffectAsync(string resourceName = "MyEffect", bool loop = false)
         {
             await F.InitializeAsync();
-            return F.AudioPlayer.PlayAudio(resourceName, loop);
+            return await F.AudioPlayer.PlayAudioAsync(resourceName, loop);
         }
 
         public static bool IsHandlePlaying(AudioObject audio) => audio.IsPlaying();

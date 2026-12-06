@@ -47,6 +47,8 @@ namespace EasyFramework
         /// </summary>
         [Header("DLCManager")]
         public int dlcVersionIndex = 1;
+        [Tooltip("输出每个 DLC 文件的下载大小和耗时")]
+        public bool dlcDownloadLog = true;
         
         [Header("HttpManager")]
         public int downloadParallel = 3;

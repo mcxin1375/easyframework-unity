@@ -21,6 +21,7 @@ namespace EasyFramework
     {
         public bool mute;
         public float volume = 1;
+        internal int stopVersion;
     }
     internal class AudioPlayer : SingletonBehaviour<AudioPlayer>, IAudioPlayer
     {
@@ -67,11 +68,30 @@ namespace EasyFramework
         public AudioObject PlayMusic(string clipName, bool isLoop = false) => Play(clipName, isLoop, EAudioType.Music);
         public AudioObject Play(string clipName, bool loop, EAudioType audioType)
         {
+            var clip = string.IsNullOrEmpty(clipName) ? null : F.ResLoader.LoadAsset<AudioClip>(clipName);
+            return Play(clipName, loop, audioType, clip);
+        }
+
+        public ETask<AudioObject> PlayAudioAsync(string clipName, bool isLoop = false) => PlayAsync(clipName, isLoop, EAudioType.Audio);
+        public ETask<AudioObject> PlayMusicAsync(string clipName, bool isLoop = false) => PlayAsync(clipName, isLoop, EAudioType.Music);
+        public ETask<AudioObject> PlayAsync(string clipName, bool loop, EAudioType audioType) => PlayAsync(clipName, loop, audioType, F.ResLoader);
+
+        internal async ETask<AudioObject> PlayAsync(string clipName, bool loop, EAudioType audioType, IResLoader resLoader)
+        {
+            var settings = _channelDict[audioType];
+            int stopVersion = settings.stopVersion;
+            var clip = string.IsNullOrEmpty(clipName) ? null : await resLoader.LoadAssetAsync<AudioClip>(clipName);
+            if (stopVersion != settings.stopVersion) return AudioObject.Empty;
+            return Play(clipName, loop, audioType, clip);
+        }
+
+        private AudioObject Play(string clipName, bool loop, EAudioType audioType, AudioClip clip)
+        {
             var sourceBehaviour = ObjectPool<AudioItemBehaviour>.Shared.Rent();
             sourceBehaviour.audioSource.loop = loop;
             sourceBehaviour.audioSource.volume = GetVolume(audioType);
             sourceBehaviour.audioSource.mute = GetMute(audioType);
-            sourceBehaviour.Play(clipName, audioType);
+            sourceBehaviour.Play(clipName, clip, audioType);
             _playingList.Add(sourceBehaviour);
             return sourceBehaviour.ToAudioObject();
         }
@@ -100,11 +120,13 @@ namespace EasyFramework
 
         public void StopAll()
         {
+            foreach (var settings in _channelDict.Values) settings.stopVersion++;
             foreach (var behaviour in _playingList) ObjectPool<AudioItemBehaviour>.Shared.Return(behaviour);
             _playingList.Clear();
         }
         public void StopAll(EAudioType audioType)
         {
+            _channelDict[audioType].stopVersion++;
             for (int i = _playingList.Count - 1; i >= 0; i--)
             {
                 var behaviour = _playingList[i];

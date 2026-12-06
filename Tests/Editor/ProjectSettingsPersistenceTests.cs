@@ -11,6 +11,28 @@ namespace EasyFramework.Tests
     public class ProjectSettingsPersistenceTests
     {
         [Test]
+        public void EasyFrameworkSettings_DlcDownloadLog_DefaultsOnAndPersists()
+        {
+            string path = $"Assets/__EasyFrameworkDlcLogSettings-{Guid.NewGuid():N}.asset";
+            var settings = ScriptableObject.CreateInstance<EasyFrameworkSettings>();
+            EasyFrameworkSettings saved = null;
+            try
+            {
+                Assert.That(settings.dlcDownloadLog, Is.True);
+                AssetDatabase.CreateAsset(settings, path);
+                settings.dlcDownloadLog = false;
+                settings.SaveEx();
+                saved = UnityEditorHelper.LoadScriptableObject<EasyFrameworkSettings>(path);
+                Assert.That(saved.dlcDownloadLog, Is.False);
+            }
+            finally
+            {
+                if (saved != null) UnityEngine.Object.DestroyImmediate(saved);
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [Test]
         public void SaveEx_PersistentResourcesSettings_WritesChangesWithoutOtherAssetSaves()
         {
             string path = $"Assets/__EasyFrameworkSettings-{Guid.NewGuid():N}.asset";

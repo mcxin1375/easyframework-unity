@@ -24,6 +24,8 @@
 
 在 `HotUpdate` 模式下，缺失资源从当前版本 CDN 下载；在 `StreamingAssets` 模式下，从 `StreamingAssetsDLCPath`（`StreamingAssets/ResList`）读取打包文件并缓存到 `DLCPath`。两种模式都会按清单校验 MD5 和长度，调用者得到的都是可供文件 API 读取的本地路径。
 
+`EasyFrameworkSettings.dlcDownloadLog` 控制 DLCManager 的逐文件下载完成日志，默认开启；也可在 `Project Settings > EasyFramework` 中修改。日志包含文件名、字节数和耗时（毫秒），资源文件还会显示原始资源名，例如：`DLC download: <文件名> (<资源名>), size: 1024 bytes, time: 12.34 ms`。版本文件、清单文件和资源文件的成功下载都会记录；StreamingAssets 读取并写入缓存按一次下载记录。资源文件校验通过并写入缓存后才输出成功日志，缓存命中、失败和同一文件的并发等待不会重复输出。耗时从实际请求开始计算，不包含排队和资源文件的后续校验。日志使用 `FDebug.Log`，因此还需在 `debugLevel` 中启用 `Log`；开关不控制其他诊断和错误日志。
+
 新清单须通过 UID、资源名、文件名和长度校验，并成功保存后才替换内存中的版本；下载、解析或保存失败时保留旧清单及其资源服务器地址。更新失败仍返回错误，不会把旧清单的存在当作新版本更新成功。切换版本后路径直接来自当前清单，不保留上个版本的路径缓存。
 
 缓存清理只处理 `DLCPath` 根层不属于当前版本的 MD5 资源文件，保留版本元数据、其他业务文件及子目录，不遍历应用数据根目录。`DLCPath` 应专用于框架缓存，业务数据放在其他目录。
