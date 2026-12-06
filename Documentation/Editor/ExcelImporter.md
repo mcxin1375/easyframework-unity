@@ -4,9 +4,9 @@
 
 ## 安装与运行
 
-- 选择 `EasyFramework > Editor > Install Tools~`，按包内 `Tool~` 第一层目录安装尚不存在的工具；已存在的工具目录整目录跳过，Console 分别列出新增和跳过的工具。
+- 选择 `EasyFramework > Editor > Install Tools~`，按包内 `Tool~` 第一层目录安装缺失文件；版本或内容不同的可执行文件会更新，现有配置和其他文件会保留。
 - 发布目录中的 `EasyFramework.Excel.exe`、`EasyFramework.Excel.Config.json` 和 `#Template.xlsx` 位于同一目录。默认配置的输入、代码输出和数据输出分别为配置文件旁的 `Excels`、`Code`、`Data` 目录；使用前请创建输入目录、放入工作簿并按需修改配置。
-- 更新框架包后，已安装的工具目录不会自动覆盖。需要使用新版 Excel 工具时，将包内 `Tool~/EasyFramework.Excel/EasyFramework.Excel.exe` 复制到工程根目录的 `EasyFramework.Tools/EasyFramework.Excel/`，保留已有配置文件。
+- 更新框架包后再次运行安装菜单，即可更新 Excel 可执行文件；现有 JSON 配置和工作簿不会覆盖。
 - 命令行直接运行可执行文件时读取同级的默认配置；也可以用唯一参数指定其他配置：
 
 ```text

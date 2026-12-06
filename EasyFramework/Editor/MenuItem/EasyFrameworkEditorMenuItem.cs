@@ -5,7 +5,6 @@
 //----------------------------------------------------------------*/
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -35,29 +34,22 @@ namespace EasyFramework.Editor
             }
 
             var destination = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "EasyFramework.Tools");
-            InstallMissingTools(source, destination);
+            InstallToolDirectories(source, destination);
         }
 
-        private static void InstallMissingTools(string source, string destination)
+        private static void InstallToolDirectories(string source, string destination)
         {
-            var added = new List<string>();
-            var skipped = new List<string>();
+            var added = 0;
+            var updated = 0;
             var tools = Directory.GetDirectories(source);
             Array.Sort(tools, StringComparer.OrdinalIgnoreCase);
             foreach (var tool in tools)
             {
-                var name = Path.GetFileName(tool);
-                var target = Path.Combine(destination, name);
-                if (Directory.Exists(target))
-                {
-                    skipped.Add(name);
-                    continue;
-                }
-                Directory.CreateDirectory(target);
-                FileHelper.CopyDirectory(tool, target, compareDifferent: false, deleteNotExists: false);
-                added.Add(name);
+                var result = ToolInstaller.Install(tool, Path.Combine(destination, Path.GetFileName(tool)));
+                added += result.Added;
+                updated += result.Updated;
             }
-            Debug.Log($"EasyFramework.Tools 安装完成：{destination}\n新增：{(added.Count == 0 ? "无" : string.Join(", ", added))}\n跳过：{(skipped.Count == 0 ? "无" : string.Join(", ", skipped))}");
+            Debug.Log($"EasyFramework.Tools 安装完成：{destination}\n新增文件：{added}，更新程序：{updated}；现有配置和其他文件已保留。");
         }
 
         [MenuItem("EasyFramework/Editor/ProjectDataPath(Show in Explorer)", priority = Priority + 100)]

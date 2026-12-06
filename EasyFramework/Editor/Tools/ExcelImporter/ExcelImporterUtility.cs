@@ -28,12 +28,7 @@ namespace EasyFramework.Editor
             if (!File.Exists(Path.Combine(source, "EasyFramework.Excel.exe")))
                 throw new FileNotFoundException("包中未找到 Excel 导出器。", source);
 
-            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            {
-                var target = Path.Combine(ToolDirectory, Path.GetRelativePath(source, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                if (!File.Exists(target)) File.Copy(file, target);
-            }
+            ToolInstaller.Install(source, ToolDirectory);
             Debug.Log($"EasyFramework.Excel 已安装到：{ToolDirectory}");
         }
 
@@ -86,7 +81,7 @@ namespace EasyFramework.Editor
                 {
                     FileName = executable,
                     WorkingDirectory = ToolDirectory,
-                    Arguments = "--config " + Quote(stagedConfig),
+                    Arguments = "--config " + ToolProcessUtility.Quote(stagedConfig),
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
@@ -135,20 +130,6 @@ namespace EasyFramework.Editor
             return first.Equals(second, StringComparison.OrdinalIgnoreCase)
                    || first.StartsWith(second + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                    || second.StartsWith(first + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string Quote(string argument)
-        {
-            var result = new StringBuilder("\"");
-            var slashes = 0;
-            foreach (var character in argument)
-            {
-                if (character == '\\') { slashes++; continue; }
-                result.Append('\\', character == '"' ? slashes * 2 + 1 : slashes);
-                result.Append(character);
-                slashes = 0;
-            }
-            return result.Append('\\', slashes * 2).Append('"').ToString();
         }
 
         private static void CopyGeneratedFiles(string source, string destination)

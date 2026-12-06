@@ -1,0 +1,43 @@
+/*
+ * EasyFramework.SSH 上传配置
+ *
+ * 1. 填写服务器的 Host（IP 或域名）、Username 和 Password。
+ *    Protocol 填 SFTP 或 FTP；Port 填 0 时，SFTP 使用 22，FTP 使用 21。
+ * 2. 上传整个目录：在 Directories 中添加映射；目录内文件会保留相对路径。
+ *    上传单个文件：在 Files 中添加映射；RemotePath 必须包含远程文件名。
+ *    不需要的一项保持 []，至少配置一个目录或文件映射。
+ * 3. LocalPath 是本机路径，可写绝对路径，或相对于本配置文件所在目录。
+ *    RemotePath 是服务器上的路径，统一使用 /。Windows 本地路径也建议使用 /。
+ * 4. 配置只上传缺失或发生变化的文件，不会删除服务器上的其他文件。
+ *
+ * 假设本文件在 Unity 工程的 EasyFramework.Tools/EasyFramework.SSH 目录：
+ * - LocalPath 为 ../../Build/DLC，表示上传工程根目录的 Build/DLC 目录。
+ * - RemotePath 为 /uploads/DLC，表示服务器上的 /uploads/DLC 目录。
+ * - 文件映射可使用 ../../Build/version.json -> /uploads/version.json。
+ *
+ * 旁边的 EasyFramework.SSH.Config.example.json 包含一份完整示例。
+ * 密码以明文保存在配置文件中，请妥善保管。
+ */
+/*
+ * 这是一份示例，不是实际服务器信息。使用前请修改地址、账号、密码和路径。
+ * Directories 和 Files 可以只保留其中一种；每种也可以填写多条映射。
+ */
+{
+  "Protocol": "SFTP",
+  "Host": "192.168.1.100",
+  "Port": 22,
+  "Username": "deploy",
+  "Password": "请填写密码",
+  "Directories": [
+    {
+      "LocalPath": "../../Build/DLC",
+      "RemotePath": "/uploads/DLC"
+    }
+  ],
+  "Files": [
+    {
+      "LocalPath": "../../Build/version.json",
+      "RemotePath": "/uploads/version.json"
+    }
+  ]
+}

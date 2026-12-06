@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 新增 FTP/SFTP 上传工具 EasyFramework.SSH 和 SSHUploader 设置面板，按文件大小及修改时间增量上传；附带带中文注释的示例配置。
+
 ### 变更
 
 - URP UI 摄像机适配拆分至可选的 `EasyFramework.URP` 程序集，安装 Universal RP 后自动生效；核心和 Profiler 不再引用 URP，移除 `EF_URP` 编译符号。默认 UI Root 在运行时按需添加 URP 摄像机组件。
+- Install Tools~ 更新版本或内容有差异的可执行文件，并保留已有配置和其他文件。
 
 ## [1.0.4] - 2026-12-06
 

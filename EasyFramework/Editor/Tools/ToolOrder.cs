@@ -19,6 +19,7 @@ namespace EasyFramework.Editor
         public const int DLCBuilder = MenuItemOrder.Tools + 600;
         
         public const int PlayerBuilder = MenuItemOrder.Tools + 700;
+        public const int SSHUploader = MenuItemOrder.Tools + 800;
 
         public const int CIBuilder = MenuItemOrder.Tools + 999;
     }
