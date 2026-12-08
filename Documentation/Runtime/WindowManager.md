@@ -152,11 +152,11 @@ public partial class HelloWorldWindow2 : Window, IWindowUI<HelloWorldWindow2UI>
 }
 ```
 
-此片段依赖包内 Roslyn 生成器，为 partial 窗口生成 UI 属性与 InitializeUI。TUI 必须实现 IWindowComponent 并有公开无参构造函数，因此这里继承 WindowComponent。字段名必须与 UI 对象绑定名称和生成约定一致；绑定失败时不要假设 UI 成员已可用。无需生成器的完整窗口见 [基础示例](../Examples.md)。
+此片段依赖包内 Roslyn 生成器，为 partial 窗口生成 UI 属性与 InitializeUI。顶层窗口类可以声明为 `public`、`internal` 或省略访问修饰符；生成的部分不指定访问级别，由窗口原声明决定。`internal` 窗口可以使用程序集内部的 UI 类型；`public` 窗口仍需遵守 C# 的类型可访问性规则。TUI 必须实现 IWindowComponent 并有公开无参构造函数，因此这里继承 WindowComponent。字段名必须与 UI 对象绑定名称和生成约定一致；绑定失败时不要假设 UI 成员已可用。无需生成器的完整窗口见 [基础示例](../Examples.md)。
 
 ### 带参数窗口
 
-通过 ITParams 接收参数。下面的 partial 类型依赖包内 Roslyn 生成器生成 T1、T2、SetParams 等接口成员；如果不使用生成器，需要显式实现这些成员：
+通过 ITParams 接收参数。下面的 partial 类型依赖包内 Roslyn 生成器生成 T1、T2、SetParams 等接口成员；生成部分的访问级别同样由原类型声明决定，`internal` 类型可以使用程序集内部的参数类型。如果不使用生成器，需要显式实现这些成员：
 
 ```csharp
 using EasyFramework;

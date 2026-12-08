@@ -73,7 +73,7 @@ await BattleController.Instance.EnterAsync(args);
 await F.ControllerManager.EnterAsync<BattleController, BattleEnterArgs>(args);
 ```
 
-接口成员可自行实现，或按包内 Roslyn 生成器约定生成。实例转发支持 0～3 个参数，参数不匹配对应的 ITParams 接口时明确抛异常，不再静默忽略；管理器的有参泛型入口则通过约束在编译期拒绝不匹配类型。两种入口都先由管理器检查过渡冲突，再调用 SetParams，被拒绝请求不会提前修改参数。
+接口成员可自行实现，或按包内 Roslyn 生成器约定生成。顶层 partial 类型可声明为 `public`、`internal` 或省略访问修饰符，生成部分沿用原类型的访问级别；`internal` 类型可以使用程序集内部的参数类型。实例转发支持 0～3 个参数，参数不匹配对应的 ITParams 接口时明确抛异常，不再静默忽略；管理器的有参泛型入口则通过约束在编译期拒绝不匹配类型。两种入口都先由管理器检查过渡冲突，再调用 SetParams，被拒绝请求不会提前修改参数。
 
 已经进入的实例再次 `EnterAsync` 时应用最新参数，重新执行 PreEnter、Enter、AfterEnter，并将原实例移到栈顶；不先 Exit，不重复添加栈项，也不重复绑定监听。退出后再次进入才会重新绑定监听。无参刷新同样会执行默认参数设置和进入阶段。
 
