@@ -5,6 +5,7 @@
 ## 总体约定
 
 - 业务代码通过全局入口 `F.xxx` 访问运行时模块，不直接依赖模块的具体实现类；HybridCLR 导入 `EasyFramework.HybridCLR` 命名空间并使用 `FHybridCLR.Manager`，Profiler 导入 `EasyFramework.Profiler` 命名空间并使用 `FProfiler.Manager`。
+- ECS 是独立的可选功能，业务直接创建并维护 `FWorld`；`F` 不提供 ECS 入口。
 - 使用资源、窗口、DLC 或其他依赖框架初始化的功能前，必须先调用一次并等待 `await F.InitializeAsync()` 完成。
 - Runtime 代码不能引用 Editor 程序集；Editor 工具、构建逻辑和编辑器扩展应放在 Editor 程序集或 Editor 目录中。
 - 新增功能时优先使用已有接口和扩展点，并阅读对应的 Runtime 或 Editor 文档后再实现。

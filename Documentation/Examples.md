@@ -24,7 +24,7 @@
 | [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 文本 GET、文件下载、进度接收与调用方管理的取消令牌 |
 | [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
 | [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `FHybridCLR.Manager` 入口，引用 `EasyFramework.HybridCLR` |
-| [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 已有 World 集成下的 System 定义 |
+| [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 项目按需创建、驱动和销毁 World，遍历两个结构体组件 |
 | [ProfilerExample.cs](../Samples~/Runtime/ProfilerExample.cs) | 显式启动与隐藏性能面板 |
 
 ## Editor

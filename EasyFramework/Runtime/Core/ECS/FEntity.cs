@@ -1,82 +1,31 @@
-/*----------------------------------------------------------------
-// author:Cookie(mcx)
-// date:2023/6/23
-// describe: 
-//----------------------------------------------------------------*/
-
 using System;
-using System.Collections.Generic;
 
 namespace EasyFramework
 {
-    public class FEntity
+    public readonly struct FEntity : IEquatable<FEntity>
     {
-        public Guid Guid { get; private set; }
-        public bool Alive { get; private set; } = true;
-        private readonly List<IEntityComponent> _components = new();
+        internal readonly int WorldId;
+        internal readonly int Id;
+        internal readonly uint Version;
 
-        internal FEntity(Guid guid)
+        internal FEntity(int worldId, int id, uint version)
         {
-            Guid = guid;
-        }
-        internal void Destroy()
-        {
-            if (!Alive) return;
-            Alive = false;
-            Guid = Guid.Empty;
-            while (_components.Count > 0)
-            {
-                var component = _components[^1];
-                _components.RemoveAt(_components.Count - 1);
-                try { component.OnRemoveComponent(); }
-                catch (Exception e) { FDebug.LogException(e); }
-            }
+            WorldId = worldId;
+            Id = id;
+            Version = version;
         }
 
-        public override string ToString() => Guid.ToString();
+        public bool Equals(FEntity other) =>
+            WorldId == other.WorldId && Id == other.Id && Version == other.Version;
 
-        public void AddComponent<T>(T component) where T : class, IEntityComponent
-        {
-            if (!Alive) throw new InvalidOperationException("Cannot add a component to a destroyed entity.");
-            if (component == null) throw new ArgumentNullException(nameof(component));
-            foreach (var value in _components)
-                if (value.GetType() == component.GetType()) throw new InvalidOperationException($"Component {component.GetType().Name} already exists.");
-            _components.Add(component);
-            try { component.OnAddComponent(); }
-            catch (Exception e) { FDebug.LogException(e); }
-        }
-        public T AddComponent<T>() where T : class, IEntityComponent, new()
-        {
-            var component = new T();
-            AddComponent(component);
-            return component;
-        }
-        public void RemoveComponent<T>() where T : class, IEntityComponent
-        {
-            for (var i = _components.Count - 1; i >= 0; i--)
-            {
-                if (_components[i] is not T component) continue;
+        public override bool Equals(object obj) => obj is FEntity other && Equals(other);
 
-                _components.RemoveAt(i);
-                try
-                {
-                    component.OnRemoveComponent();
-                }
-                catch (Exception e) { FDebug.LogException(e); }
-            }
-        }
-        public bool HasComponent<T>() where T : class, IEntityComponent
+        public override int GetHashCode()
         {
-            return GetComponent<T>() != null;
+            unchecked { return ((WorldId * 397) ^ Id) * 397 ^ (int)Version; }
         }
-        public T GetComponent<T>() where T : class, IEntityComponent
-        {
-            foreach (var component in _components) if (component is T t) return t;
-            return null;
-        }
-        public IEntityComponent[] GetComponents()
-        {
-            return _components.ToArray();
-        }
+
+        public static bool operator ==(FEntity left, FEntity right) => left.Equals(right);
+        public static bool operator !=(FEntity left, FEntity right) => !left.Equals(right);
     }
 }

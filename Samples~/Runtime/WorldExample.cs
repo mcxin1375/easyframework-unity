@@ -1,51 +1,48 @@
+using UnityEngine;
+
 namespace EasyFramework.Samples.Modules
 {
-    // 当前没有 F.WorldManager，FWorld 构造函数为 internal。
-    // 集成层已有 World 时用 world.CreateSystem<MovementSystem>()，并负责 Update/Destroy。
-    public sealed class MovementSystem : FSystem
-    {
-        protected override void OnCreate() => FDebug.Log("MovementSystem 创建");
-
-        protected override void OnUpdate()
-        {
-            // 更新接入该 World 的业务数据。
-        }
-
-        protected override void OnDestroy() => FDebug.Log("MovementSystem 销毁");
-    }
-
-    public sealed class PositionComponent : IEntityComponent
+    public struct PositionComponent
     {
         public float X;
-        public void OnAddComponent() => X = 0;
-        public void OnRemoveComponent() { }
+    }
+
+    public struct VelocityComponent
+    {
+        public float X;
+    }
+
+    public sealed class MovementSystem : FSystem
+    {
+        protected override void OnUpdate()
+        {
+            float deltaTime = Time.deltaTime;
+            foreach (var item in World.EntityManager.Query<PositionComponent, VelocityComponent>())
+            {
+                ref var position = ref item.Component1;
+                ref var velocity = ref item.Component2;
+                position.X += velocity.X * deltaTime;
+            }
+        }
     }
 
     public static class WorldExample
     {
-        // 这里只接收集成层提供的有效 World，不绕过 internal 构造入口。
-        public static void CreateSystems(FWorld world)
+        // 项目按需创建并持有 World；框架不会自动创建或更新它。
+        public static FWorld Create()
         {
+            var world = new FWorld(entityCapacity: 128);
+            var entities = world.EntityManager;
+            entities.ReserveComponents<PositionComponent>(128);
+            entities.ReserveComponents<VelocityComponent>(128);
             world.CreateSystem<MovementSystem>();
-            world.CreateSystems(typeof(MovementSystem).Assembly);
-            FDebug.Log($"World {world.Index}, Alive={world.Alive}, Systems={world.SystemList.Count}");
+
+            var entity = entities.Create();
+            entities.AddComponent(entity, new PositionComponent { X = 0 });
+            entities.AddComponent(entity, new VelocityComponent { X = 5 });
+            return world;
         }
 
-        public static void UseEntity(FWorld world)
-        {
-            var entity = world.EntityManager.Create();
-            entity.AddComponent<PositionComponent>();
-            bool hasPosition = entity.HasComponent<PositionComponent>();
-            PositionComponent position = entity.GetComponent<PositionComponent>();
-            IEntityComponent[] components = entity.GetComponents();
-            if (hasPosition) position.X = 1;
-            entity.RemoveComponent<PositionComponent>();
-            entity.AddComponent(new PositionComponent());
-            FDebug.Log($"Entity={entity.Guid}, Alive={entity.Alive}, Components={components.Length}");
-            world.EntityManager.Destroy(entity);
-        }
-
-        // 集成层统一调用；Destroy 为终态，不能对已销毁 World 继续创建实体。
         public static void Update(FWorld world) => world.Update();
         public static void Destroy(FWorld world) => world.Destroy();
     }

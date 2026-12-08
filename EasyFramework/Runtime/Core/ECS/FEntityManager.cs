@@ -1,50 +1,148 @@
-/*----------------------------------------------------------------
-// author:Cookie(mcx)
-// date:2024/4/25
-// describe:
-//----------------------------------------------------------------*/
-
 using System;
 using System.Collections.Generic;
 
 namespace EasyFramework
 {
-    public class FEntityManager
+    public sealed class FEntityManager
     {
-        public IReadOnlyCollection<FEntity> Entities => _entities;
-        private readonly List<FEntity> _entities = new(128);
-        private readonly Queue<FEntity> _tmpQueue = new();
+        private readonly int _worldId;
+        private readonly Dictionary<Type, FComponentPool> _pools = new();
+        private uint[] _versions;
+        private bool[] _aliveEntities;
+        private int[] _freeIds;
+        private int _nextId;
+        private int _freeCount;
         private bool _alive = true;
 
-        internal FEntityManager()
+        internal FEntityManager(int worldId, int capacity)
         {
-            
+            _worldId = worldId;
+            _versions = new uint[capacity];
+            _aliveEntities = new bool[capacity];
+            _freeIds = new int[capacity];
         }
 
-        internal void Destroy()
-        {
-            if (!_alive) return;
-            _alive = false;
-            for (var i = _entities.Count - 1; i >= 0; i--)
-            {
-                _entities[i].Destroy();
-            }
-            _entities.Clear();
-            while (_tmpQueue.Count > 0) _tmpQueue.Dequeue().Destroy();
-        }
-        
         public FEntity Create()
         {
-            if (!_alive) throw new InvalidOperationException("Cannot create an entity in a destroyed manager.");
-            var entity = new FEntity(Guid.NewGuid());
-            _tmpQueue.Enqueue(entity);
-            return entity;
+            if (!_alive) throw new InvalidOperationException("The world has been destroyed.");
+            int id;
+            if (_freeCount > 0)
+            {
+                id = _freeIds[--_freeCount];
+            }
+            else
+            {
+                id = _nextId++;
+                if (id == _versions.Length)
+                {
+                    int capacity = Math.Max(id + 1, _versions.Length * 2);
+                    Array.Resize(ref _versions, capacity);
+                    Array.Resize(ref _aliveEntities, capacity);
+                    Array.Resize(ref _freeIds, capacity);
+                }
+                _versions[id] = 1;
+            }
+
+            _aliveEntities[id] = true;
+            return new FEntity(_worldId, id, _versions[id]);
         }
-        public void Destroy(FEntity entity)
+
+        public bool Destroy(FEntity entity)
         {
-            if (entity == null) return;
-            entity.Destroy();
-            _entities.Remove(entity);
+            if (!IsAlive(entity)) return false;
+            foreach (var pool in _pools.Values) pool.Remove(entity.Id);
+            _aliveEntities[entity.Id] = false;
+            _versions[entity.Id]++;
+            _freeIds[_freeCount++] = entity.Id;
+            return true;
+        }
+
+        public bool IsAlive(FEntity entity) =>
+            _alive && entity.WorldId == _worldId && (uint)entity.Id < (uint)_nextId &&
+            _aliveEntities[entity.Id] && _versions[entity.Id] == entity.Version;
+
+        public void ReserveComponents<T>(int capacity) where T : struct
+        {
+            if (!_alive) throw new InvalidOperationException("The world has been destroyed.");
+            if (capacity < 0) throw new ArgumentOutOfRangeException(nameof(capacity));
+            GetOrCreatePool<T>().Reserve(capacity, _versions.Length);
+        }
+
+        public void AddComponent<T>(FEntity entity, T value) where T : struct
+        {
+            Validate(entity);
+            var pool = GetOrCreatePool<T>();
+            if (pool.IndexOf(entity.Id) >= 0)
+                throw new InvalidOperationException("The entity already has this component.");
+            pool.Add(entity, value);
+        }
+
+        public ref T GetComponent<T>(FEntity entity) where T : struct
+        {
+            Validate(entity);
+            var pool = GetPool<T>();
+            int index = pool?.IndexOf(entity.Id) ?? -1;
+            if (index < 0) throw new InvalidOperationException("The entity does not have this component.");
+            return ref pool.Data[index];
+        }
+
+        public bool HasComponent<T>(FEntity entity) where T : struct =>
+            IsAlive(entity) && (GetPool<T>()?.IndexOf(entity.Id) ?? -1) >= 0;
+
+        public bool RemoveComponent<T>(FEntity entity) where T : struct
+        {
+            Validate(entity);
+            var pool = GetPool<T>();
+            return pool != null && pool.Remove(entity.Id);
+        }
+
+        public Span<T> GetComponents<T>() where T : struct
+        {
+            var pool = GetPool<T>();
+            return pool == null ? Span<T>.Empty : new Span<T>(pool.Data, 0, pool.Count);
+        }
+
+        public ReadOnlySpan<FEntity> GetEntities<T>() where T : struct
+        {
+            var pool = GetPool<T>();
+            return pool == null ? ReadOnlySpan<FEntity>.Empty : new ReadOnlySpan<FEntity>(pool.Entities, 0, pool.Count);
+        }
+
+        public FQuery<T1, T2> Query<T1, T2>() where T1 : struct where T2 : struct =>
+            new(GetPool<T1>(), GetPool<T2>());
+
+        public FQuery<T1, T2, T3> Query<T1, T2, T3>()
+            where T1 : struct where T2 : struct where T3 : struct =>
+            new(GetPool<T1>(), GetPool<T2>(), GetPool<T3>());
+
+        public FQuery<T1, T2, T3, T4> Query<T1, T2, T3, T4>()
+            where T1 : struct where T2 : struct where T3 : struct where T4 : struct =>
+            new(GetPool<T1>(), GetPool<T2>(), GetPool<T3>(), GetPool<T4>());
+
+        internal void DestroyWorld()
+        {
+            _alive = false;
+            _pools.Clear();
+            _versions = Array.Empty<uint>();
+            _aliveEntities = Array.Empty<bool>();
+            _freeIds = Array.Empty<int>();
+        }
+
+        private void Validate(FEntity entity)
+        {
+            if (!IsAlive(entity)) throw new InvalidOperationException("The entity is not alive in this world.");
+        }
+
+        private FComponentPool<T> GetPool<T>() where T : struct =>
+            _pools.TryGetValue(typeof(T), out var pool) ? (FComponentPool<T>)pool : null;
+
+        private FComponentPool<T> GetOrCreatePool<T>() where T : struct
+        {
+            var pool = GetPool<T>();
+            if (pool != null) return pool;
+            pool = new FComponentPool<T>(_versions.Length);
+            _pools.Add(typeof(T), pool);
+            return pool;
         }
     }
 }

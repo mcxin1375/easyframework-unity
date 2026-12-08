@@ -131,6 +131,6 @@ StreamingAssets 复制由 DLCBuilder 负责；只运行 PlayerBuilder 不会生�
 
 DLC 独立分包下载暂不可用。使用 HybridCLR 时，需要安装并配置 HybridCLR 9.x；Player 侧可从 DLC 读取配置和程序集，完整流程仍需在目标平台验证。
 
-当前没有 F.WorldManager，ECS 的包外入口尚不完整。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
+ECS 是可选功能；项目可直接创建、驱动和销毁 `FWorld`，见 [ECS 文档](Runtime/WorldManager.md)。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
 
 文档核对不能替代目标 Unity 场景运行和平台构建。包内 Profiler 的唯一 Manager 入口、启动配置、模块开关、缓存点击遮罩及计数器边界见 [Profiler](Runtime/Profiler.md)；自动启动遵循已保存的 autoInitialize 设置。

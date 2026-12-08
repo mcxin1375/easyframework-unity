@@ -9,6 +9,11 @@
 ### 变更
 
 - SSHUploader 命令行使用单行进度条显示整体上传进度。
+- 重构 ECS：项目直接创建并维护 `FWorld`；Entity 改为结构体，组件按类型连续存储，System 支持单组件和二至四组件遍历。
+
+### 升级提示
+
+- ECS 原有类组件、组件回调、`ISystem`、System 排序特性及程序集扫描注册已移除；Entity 和组件操作改用 `FEntityManager`，System 由项目按顺序显式注册，详见 ECS 文档。
 
 ## [1.0.6] - 2026-12-06
 
