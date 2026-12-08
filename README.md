@@ -160,19 +160,26 @@ Profiler 的采样与显示需要在目标 Unity Player 和设备上验证；已
 ## 包内结构
 
 ```text
-EasyFramework/Runtime/   运行时核心与模块
-EasyFramework/Editor/    编辑器工具与构建流程
-EasyFramework.Profiler/  独立性能诊断模块
-EasyFramework.HybridCLR/ 可选 HybridCLR 运行时与编辑器集成
-EasyFramework.URP/       可选 URP 运行时集成
-Documentation/Runtime/  Runtime 模块文档
-Documentation/Editor/   Editor 工具文档
-Samples~/Runtime/       Runtime 示例
-Samples~/Editor/        Editor 示例
-Tool~/                  可安装的配套工具
-Tests/                  自动化测试
-Plugins/                生成器等插件
+EasyFramework/Runtime/         运行时核心与模块
+EasyFramework/Editor/          编辑器工具与构建流程
+EasyFramework/Tests/           核心与编辑器工具的自动化测试
+EasyFramework.Profiler/        独立性能诊断模块
+EasyFramework.Profiler/Tests/  Profiler 自动化测试
+EasyFramework.HybridCLR/       可选 HybridCLR 运行时与编辑器集成
+EasyFramework.HybridCLR/Tests/ HybridCLR 自动化测试
+EasyFramework.URP/             可选 URP 运行时集成
+EasyFramework.URP/Tests/       URP 自动化测试
+Documentation/Runtime/        Runtime 模块文档
+Documentation/Editor/         Editor 工具文档
+Samples~/Runtime/             Runtime 示例
+Samples~/Editor/              Editor 示例
+Tool~/                         可安装的配套工具
+Plugins/                       生成器等插件
 ```
+
+核心和 Profiler 的测试按 `Tests/Editor/`、`Tests/Runtime/` 分别组织 EditMode 和 PlayMode 测试；HybridCLR 测试位于 `Tests/Editor/`，URP 测试位于 `Tests/`。HybridCLR 和 URP 的测试程序集仅在相应包已安装时编译。
+
+按程序集筛选测试时，核心使用 `EasyFramework.Tests` 和 `EasyFramework.Lifecycle.Tests`；HybridCLR 使用 `EasyFramework.HybridCLR.Tests`；Profiler 使用 `EasyFramework.Profiler.Editor.Tests` 和 `EasyFramework.Profiler.Tests`；URP 使用 `EasyFramework.URP.Tests`。
 
 ## 许可证
 

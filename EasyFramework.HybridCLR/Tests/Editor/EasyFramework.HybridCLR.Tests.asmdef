@@ -1,0 +1,24 @@
+{
+    "name": "EasyFramework.HybridCLR.Tests",
+    "references": [
+        "EasyFramework",
+        "EasyFramework.HybridCLR",
+        "EasyFramework.HybridCLR.Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "defineConstraints": [
+        "HYBRIDCLR_PRESENT"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.code-philosophy.hybridclr",
+            "expression": "",
+            "define": "HYBRIDCLR_PRESENT"
+        }
+    ]
+}

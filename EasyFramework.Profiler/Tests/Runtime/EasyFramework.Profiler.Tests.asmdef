@@ -1,0 +1,11 @@
+{
+    "name": "EasyFramework.Profiler.Tests",
+    "references": [
+        "EasyFramework",
+        "EasyFramework.Profiler",
+        "UnityEngine.UI"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

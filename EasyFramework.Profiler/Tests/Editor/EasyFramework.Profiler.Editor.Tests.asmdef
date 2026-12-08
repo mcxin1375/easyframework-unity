@@ -1,0 +1,14 @@
+{
+    "name": "EasyFramework.Profiler.Editor.Tests",
+    "references": [
+        "EasyFramework",
+        "EasyFramework.Editor",
+        "EasyFramework.Profiler"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}
