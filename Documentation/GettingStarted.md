@@ -14,7 +14,7 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.6`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.7`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
