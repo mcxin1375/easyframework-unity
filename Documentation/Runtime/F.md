@@ -50,7 +50,7 @@ public sealed class GameController : Controller<GameController>
 | `F.PoolManager` | GameObject 对象池 | [PoolManager](PoolManager.md) |
 | `F.AudioPlayer` | 音效、音乐与频道 | [AudioPlayer](AudioPlayer.md) |
 
-ETask 是独立类型，见 [ETask](ETask.md)。HybridCLR 接入通过 `FHybridCLR.Manager` 使用，见 [HybridCLRManager](HybridCLRManager.md)。Profiler 独立程序集通过 `FProfiler.Manager` 管理，见 [Profiler](Profiler.md)。ECS 由项目直接创建和维护 World，见 [ECS](WorldManager.md)。
+ETask 是独立类型，见 [ETask](ETask.md)。异步流程状态机由业务自行创建和持有，见 [FlowMachine](FlowMachine.md)，`F` 不提供其全局入口。HybridCLR 接入通过 `FHybridCLR.Manager` 使用，见 [HybridCLRManager](HybridCLRManager.md)。Profiler 独立程序集通过 `FProfiler.Manager` 管理，见 [Profiler](Profiler.md)。ECS 由项目直接创建和维护 World，见 [ECS](WorldManager.md)。
 
 完整流程见 [快速开始](../GettingStarted.md)，可导入代码见 [基础示例](../Examples.md)。
 

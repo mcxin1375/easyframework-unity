@@ -50,9 +50,16 @@ namespace EasyFramework
 
 #if UNITY_EDITOR
 
+        private static Func<T> _loadProjectSettings;
+
         public static T ReloadEditorOnly()
         {
-            _instance = EditorBridge.LoadProjectSetting<T>();
+            _loadProjectSettings ??= (Func<T>)Delegate.CreateDelegate(
+                typeof(Func<T>),
+                Type.GetType("EasyFramework.Editor.UnityEditorHelper, EasyFramework.Editor", true)
+                    .GetMethod("LoadProjectSettings")
+                    .MakeGenericMethod(typeof(T)));
+            _instance = _loadProjectSettings();
             if (_instance == null) _instance = ScriptableObject.CreateInstance<T>();
             _instance.OnCreate();
             return _instance;

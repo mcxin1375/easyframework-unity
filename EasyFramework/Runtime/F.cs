@@ -35,13 +35,17 @@ namespace EasyFramework
 #if UNITY_EDITOR
                 if (EasyFrameworkSettings.Instance.resLoaderEditorMode)
                 {
-                    return EditorBridge.ResLoader;
+                    _editorResLoader ??= (IResLoader)Activator.CreateInstance(Type.GetType("EasyFramework.Editor.AssetBundleLoaderEditor, EasyFramework.Editor", true));
+                    return _editorResLoader;
                 }
-                return AssetBundleLoader.Instance;
 #endif
                 return AssetBundleLoader.Instance;
             }
         }
+
+#if UNITY_EDITOR
+        private static IResLoader _editorResLoader;
+#endif
         
         private enum EState
         {

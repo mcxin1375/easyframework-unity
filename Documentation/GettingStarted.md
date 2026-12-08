@@ -14,7 +14,7 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.7`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.8`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
@@ -52,7 +52,7 @@ EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe --config <配置
 
 普通文件按去掉扩展名的文件名分包，以 `.ab` 结尾的目录整体打包。扫描时跳过 `Editor` 目录、`.meta` 文件及配置的过滤项。框架自动收集多个 `IAssetBundleBuilderSettings` 的配置，将 Bundle 名转为小写并合并同名定义。加载时传入保留原始大小写的资源名（如 `Cube`），无须拼接 `.ab`、哈希名或下载路径。合包资源使用 `F.ResLoader.LoadAsset<T>(abName, assetName)` 按地址加载。
 
-Editor 默认 resLoaderEditorMode = true，使用编辑器桥接，可不打包运行资源示例。Player 前必须构建资源并准备 DLC。
+Editor 默认 resLoaderEditorMode = true，使用编辑器资源加载器，可不打包运行资源示例。Player 前必须构建资源并准备 DLC。
 
 ## 3. 等待初始化
 

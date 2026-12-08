@@ -1,6 +1,8 @@
 # F.ResLoader
 
-F.ResLoader 的静态类型是 IResLoader。Player 使用 AssetBundleLoader；Editor 默认启用 resLoaderEditorMode，使用编辑器资源桥接。调用前等待 F.InitializeAsync()。
+F.ResLoader 的静态类型是 IResLoader。Player 使用 AssetBundleLoader；Editor 默认启用 resLoaderEditorMode，使用编辑器资源加载器。调用前等待 F.InitializeAsync()。
+
+Editor 中 `F` 通过反射直接创建 `EasyFramework.Editor` 程序集的 `AssetBundleLoaderEditor`。资源索引在首次查询资源时按当前打包配置创建并缓存，避免静态初始化时提前扫描资源。关闭 `resLoaderEditorMode` 后，Editor 和 Player 一样使用 AssetBundleLoader。
 
 AssetBundleLoader 初始化直接清空并填充内部 _abDict，不额外分配 bundles 字典，也不复制第二遍；全部条目成功后才设置 Manifest。Manifest 无效会向上传播异常，中途失败可能留下部分条目，下次初始化重新清空并填充，不承诺失败回滚。初始化状态及自动重试规则见 [F 总览](F.md)。
 
@@ -24,7 +26,7 @@ var upper = await F.ResLoader.LoadAssetAsync<Texture2D>("Res_AA");
 var lower = await F.ResLoader.LoadAssetAsync<Texture2D>("Res_aa");
 ```
 
-`AssetBundleLoaderHelper.NameToKey` 检查配置的后缀并返回完整的小写包索引。运行时先按原始输入查 `_keyDict`，未命中时才使用 `NameToKey` 的结果查 `_abDict`。`Res_AA` 和 `Res_aa` 各缓存一条，指向同一个 `AssetBundleInfo` 并共用其依赖信息。Editor 资源桥接也缓存原始输入。
+`AssetBundleLoaderHelper.NameToKey` 检查配置的后缀并返回完整的小写包索引。运行时先按原始输入查 `_keyDict`，未命中时才使用 `NameToKey` 的结果查 `_abDict`。`Res_AA` 和 `Res_aa` 各缓存一条，指向同一个 `AssetBundleInfo` 并共用其依赖信息。Editor 资源加载器也缓存原始输入。
 
 使用 `.ab` 目录或显式配置合包时，传入 Bundle 名和资源地址。
 

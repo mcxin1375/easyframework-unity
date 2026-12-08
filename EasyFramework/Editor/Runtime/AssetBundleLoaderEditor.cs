@@ -15,15 +15,9 @@ using Object = UnityEngine.Object;
 
 namespace EasyFramework.Editor
 {
-    internal class AssetBundleLoaderEditor : Singleton<AssetBundleLoaderEditor>, IResLoader
+    internal class AssetBundleLoaderEditor : IResLoader
     {
-        private readonly Dictionary<string, AssetBundleBuild> _assetsMap;
-
-        public AssetBundleLoaderEditor()
-        {
-            var assetBundleBuilds = AssetBundleBuilderUtility.CreateAssetBundleBuildBySettings();
-            _assetsMap = assetBundleBuilds.ToDictionary(build => build.assetBundleName, StringComparer.Ordinal);
-        }
+        private Dictionary<string, AssetBundleBuild> _assetsMap;
 
         public string GetFilePath(string abName)
         {
@@ -123,6 +117,9 @@ namespace EasyFramework.Editor
 
         private bool TryGetBuild(string abName, out AssetBundleBuild build)
         {
+            _assetsMap ??= AssetBundleBuilderUtility.CreateAssetBundleBuildBySettings()
+                .ToDictionary(item => item.assetBundleName, StringComparer.Ordinal);
+
             if (_assetsMap.TryGetValue(abName, out build)) return true;
 
             var nameKey = AssetBundleLoaderHelper.NameToKey(abName);

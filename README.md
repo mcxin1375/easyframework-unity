@@ -1,6 +1,6 @@
 # EasyFramework for Unity
 
-EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.7`。
+EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.8`。
 
 [核心能力](#核心能力) · [快速开始](#快速开始) · [文档索引](#文档索引) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
@@ -25,7 +25,7 @@ var cube = await F.ResLoader.CreateObjAsync("Cube");
 var texture = await F.ResLoader.LoadAssetAsync<Texture2D>("Textures", "Texture1");
 ```
 
-资源按原始大小写加载。合包资源使用 `abName` 和 `assetName` 定位，完全同名的条目可通过 `LoadAllAssets<T>` 一起获取。Player 使用构建清单定位 Bundle 并处理依赖，Editor 默认通过资源桥接加载。长期持有资源时，可通过 `IResRequest` 管理持有与释放。[了解资源管理](Documentation/Runtime/ResLoader.md)
+资源按原始大小写加载。合包资源使用 `abName` 和 `assetName` 定位，完全同名的条目可通过 `LoadAllAssets<T>` 一起获取。Player 使用构建清单定位 Bundle 并处理依赖，Editor 默认通过编辑器资源加载器加载。长期持有资源时，可通过 `IResRequest` 管理持有与释放。[了解资源管理](Documentation/Runtime/ResLoader.md)
 
 ### PlayerBuilder · 一键构建发布
 
@@ -39,6 +39,7 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 
 ### 业务、界面与基础模块
 
+- **FlowMachine**：由业务创建和持有，异步编排状态的预进入、退出与进入，支持参数和取消。[了解 FlowMachine](Documentation/Runtime/FlowMachine.md)
 - **Controller**：用进入、退出、激活和帧分发组织业务流程，支持组件与参数传递。
 - **Window**：按类型管理窗口，支持分层、同步或异步打开、带参和生命周期回调；可结合 Roslyn 生成器辅助 UI 绑定。
 - **常用模块**：事件、FSM、场景、输入、音频、对象池、Sprite 与 Shader。
@@ -108,7 +109,7 @@ public sealed class HelloWindow : Window
 
 先等待 `F.InitializeAsync()`，再使用资源、窗口和 DLC。Controller 也可以通过 `F.ControllerManager` 的泛型接口进入和退出；异步打开的窗口应等待完成后再访问。
 
-Editor 默认使用资源桥接，可在不构建 Bundle 的情况下调试。Player 需要先构建资源并准备 DLC。长期持有资源时，结束使用后应先销毁实例，再使用同一个 `IResRequest` 释放资源。窗口的关闭、销毁和资源释放约定见 [WindowManager](Documentation/Runtime/WindowManager.md)；完整示例见 [ResLoader](Documentation/Runtime/ResLoader.md)。
+Editor 默认使用编辑器资源加载器，可在不构建 Bundle 的情况下调试。Player 需要先构建资源并准备 DLC。长期持有资源时，结束使用后应先销毁实例，再使用同一个 `IResRequest` 释放资源。窗口的关闭、销毁和资源释放约定见 [WindowManager](Documentation/Runtime/WindowManager.md)；完整示例见 [ResLoader](Documentation/Runtime/ResLoader.md)。
 
 ### 3. 配置资源与发布
 
@@ -141,7 +142,7 @@ PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBu
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 入门与示例     | [快速开始](Documentation/GettingStarted.md) · [示例说明](Documentation/Examples.md)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 框架基础      | [F](Documentation/Runtime/F.md) · [ETask](Documentation/Runtime/ETask.md) · [Settings](Documentation/Runtime/EasyFrameworkSettings.md) · [Behaviour](Documentation/Runtime/FBehaviour.md)                                                                                                                                                                                                                                                                                                                         |
-| 业务组织      | [Controller](Documentation/Runtime/ControllerManager.md) · [同步事件](Documentation/Runtime/Event.md) · [异步事件](Documentation/Runtime/AsyncEvent.md)                                                                                                                                                                                                                                                                                                                                                                   |
+| 业务组织      | [FlowMachine](Documentation/Runtime/FlowMachine.md) · [Controller](Documentation/Runtime/ControllerManager.md) · [同步事件](Documentation/Runtime/Event.md) · [异步事件](Documentation/Runtime/AsyncEvent.md)                                                                                                                                                                                                                                                                                                                                                                   |
 | 资源与内容     | [ResLoader](Documentation/Runtime/ResLoader.md) · [DLCManager](Documentation/Runtime/DLCManager.md)                                                                                                                                                                                                                                                                                                                                                         |
 | UI 与表现    | [WindowManager](Documentation/Runtime/WindowManager.md) · [SceneLoader](Documentation/Runtime/SceneLoader.md) · [SpriteLoader](Documentation/Runtime/SpriteLoader.md) · [ShaderLoader](Documentation/Runtime/ShaderLoader.md)                                                                                                                                                                                                                                                                                     |
 | 常用模块      | [InputManager](Documentation/Runtime/InputManager.md) · [PoolManager](Documentation/Runtime/PoolManager.md) · [AudioPlayer](Documentation/Runtime/AudioPlayer.md)                                                                                                                                                                                                                                                                                                                                                 |

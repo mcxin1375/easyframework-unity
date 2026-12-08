@@ -1,10 +1,22 @@
 # 更新日志
 
-## [未发布]
+## [1.0.8] - 2026-12-08
+
+### 新增
+
+- 新增由业务创建和持有的异步流程状态机 `FlowMachine`，支持状态缓存、预进入和退出、强类型参数与取消。
 
 ### 变更
 
 - 自动化测试按核心、HybridCLR、Profiler 和 URP 模块分别存放，并拆分对应的测试程序集。
+- 运行时的 Helper、ProjectSettings、Reflection 和 Singleton 源码整理至 `EasyFramework/Runtime/Core` 目录。
+- Editor 资源加载器由框架直接创建，首次查询资源时再建立资源索引；项目设置加载委托按设置类型缓存。
+- UPM 包版本更新至 `1.0.8`。
+
+### 升级提示
+
+- 移除对 `IEditorBridgeObject`、`EditorBridge` 和 `EditorBridgeObject` 的自定义实现或引用；Editor 代码可直接使用 `UnityEditorHelper.LoadProjectSettings<T>()`。
+- 如果项目通过源码路径直接引用 Helper、ProjectSettings、Reflection 或 Singleton 文件，请更新至 `EasyFramework/Runtime/Core` 下对应目录。
 
 ## [1.0.7] - 2026-12-08
 

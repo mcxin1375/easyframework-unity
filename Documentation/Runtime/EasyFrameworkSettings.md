@@ -1,6 +1,6 @@
 # F.Settings
 
-`F.Settings` 的类型是 `EasyFrameworkSettings`，来源于 `EasyFramework/Runtime/ProjectSettings/EasyFrameworkSettings.cs`。它集中保存资源、DLC、下载、UI 和调试参数。HybridCLR 的入口与加载参数由 [HybridCLRBuilderSettings](../Editor/HybridCLRBuilder.md#配置) 保存，并由 Builder 生成运行时配置。
+`F.Settings` 的类型是 `EasyFrameworkSettings`，来源于 `EasyFramework/Runtime/Core/ProjectSettings/EasyFrameworkSettings.cs`。它集中保存资源、DLC、下载、UI 和调试参数。HybridCLR 的入口与加载参数由 [HybridCLRBuilderSettings](../Editor/HybridCLRBuilder.md#配置) 保存，并由 Builder 生成运行时配置。
 
 ## 常用配置
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | `appSettings` | 应用级设置来源，包含 `DLCBuilderUrl` 和 `DLCVersionUrl` 等项目配置 |
 | `abSuffix` | AssetBundle 文件后缀，默认 `.ab` |
-| `resLoaderEditorMode` | Editor 中是否使用编辑器资源桥接，默认 true |
+| `resLoaderEditorMode` | Editor 中是否使用编辑器资源加载器，默认 true |
 | `resLoaderMode` | `EResLoaderMode.StreamingAssets` 从底包读取资源，`EResLoaderMode.HotUpdate` 从 CDN 获取版本和资源 |
 | `resRequestAliveTime` | 无活跃持有者时的资源缓存时间，默认 60 秒；长期使用应传 IResRequest |
 | `dlcVersionIndex` | 底包记录的 DLC 版本索引 |
@@ -25,6 +25,8 @@ AppSettings 的 `DLCBuilderUrl` 指向 DLCBuilder 发布根目录，`DLCVersionU
 
 ## 编辑器入口
 
-在 Unity 中打开 `EasyFramework/Settings...` 修改项目设置。`F.Settings` 是运行时读取入口；设置资源的生成和保存由框架的 Project Settings 系统处理。设置页保存时，已存在的 Resources 配置会直接写回对应资源；Editor 配置继续保存在 `ProjectSettings/EasyFramework/*.asset`。
+在 Unity 中打开 `EasyFramework/Settings...` 修改项目设置。`F.Settings` 是运行时读取入口；设置资源的生成和保存由框架的 Project Settings 系统处理。Editor 中，`ProjectSettings<T>` 首次加载时通过反射创建并缓存调用 `EasyFramework.Editor.UnityEditorHelper.LoadProjectSettings<T>()` 的委托，后续重载复用该委托；不同的设置类型各自缓存。配置按原有类型加载，未找到时创建默认实例，并在加载或创建后调用 `OnCreate`。委托缓存只消除重复反射的额外分配，设置加载过程仍可能分配内存。设置页保存时，已存在的 Resources 配置会直接写回对应资源；Editor 配置继续保存在 `ProjectSettings/EasyFramework/*.asset`。
 
-源码：[EasyFrameworkSettings.cs](../../EasyFramework/Runtime/ProjectSettings/EasyFrameworkSettings.cs)。
+`IEditorBridgeObject`、`EditorBridge` 和 `EditorBridgeObject` 已移除；自定义代码如果实现或引用这些类型，需要移除相应引用。Editor 代码可直接使用 `UnityEditorHelper.LoadProjectSettings<T>()`。
+
+源码：[EasyFrameworkSettings.cs](../../EasyFramework/Runtime/Core/ProjectSettings/EasyFrameworkSettings.cs)、[ProjectSettings.cs](../../EasyFramework/Runtime/Core/ProjectSettings/ProjectSettings.cs)。
