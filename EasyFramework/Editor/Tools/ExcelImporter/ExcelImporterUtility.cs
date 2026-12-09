@@ -103,7 +103,7 @@ namespace EasyFramework.Editor
                     if (!string.IsNullOrWhiteSpace(error)) Debug.LogWarning(error);
                 }
 
-                // 导出器会清空输出目录，因此先写入临时目录，只更新实际生成的文件。
+                // 先写入临时目录，导出成功后只更新实际生成的文件。
                 var generatedFiles = Directory.GetFiles(stagedCode, "*", SearchOption.AllDirectories)
                     .Concat(Directory.GetFiles(stagedData, "*", SearchOption.AllDirectories)).ToArray();
                 if (generatedFiles.Any(file => file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)))

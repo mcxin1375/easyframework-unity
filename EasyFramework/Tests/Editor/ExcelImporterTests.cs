@@ -102,15 +102,17 @@ namespace EasyFramework.Tests
             if (_canRemoveTools && _tools != null && Directory.Exists(_tools)) Directory.Delete(_tools, true);
         }
 
-        [TestCase("json")]
-        [TestCase("binary")]
-        public void Menu_ExportsWithConfigAndPreservesOtherFilesAndMeta(string format)
+        [TestCase("json", "Export 数据.bytes", "Export 数据.json")]
+        [TestCase("binary", "Export 数据.json", "Export 数据.bytes")]
+        [TestCase("JsOn", "Export 数据", "Export 数据.json")]
+        [TestCase("BINARY", "Export 数据", "Export 数据.bytes")]
+        public void Menu_ExportsWithConfigAndPreservesOtherFilesAndMeta(string format, string configuredName, string expectedName)
         {
             var config = JsonUtility.FromJson<ExportConfig>(File.ReadAllText(_configPath));
             config.Namespace = "Sample.Data";
             config.ClassPrefix = "Config";
             config.ClassSuffix = "Row";
-            config.OutputDataFileName = "Export 数据.bytes";
+            config.OutputDataFileName = configuredName;
             config.OutputDataType = format;
             File.WriteAllText(_configPath, JsonUtility.ToJson(config, true));
             var originalConfig = File.ReadAllBytes(_configPath);
@@ -127,8 +129,9 @@ namespace EasyFramework.Tests
             var code = File.ReadAllText(Path.Combine(_code, "Table.Class.g.cs"));
             Assert.That(code, Does.Contain("namespace Sample.Data"));
             Assert.That(code, Does.Contain("class ConfigTemplateRow"));
-            var dataPath = Path.Combine(_data, "Export 数据.bytes");
-            if (format == "binary")
+            Assert.That(File.Exists(Path.Combine(_code, "Table.Loader.g.cs")), Is.True);
+            var dataPath = Path.Combine(_data, expectedName);
+            if (format.Equals("binary", StringComparison.OrdinalIgnoreCase))
                 Assert.That(Encoding.ASCII.GetString(File.ReadAllBytes(dataPath).Take(9).ToArray()), Is.EqualTo("EASYEXCEL"));
             else
                 Assert.That(File.ReadAllText(dataPath), Does.StartWith("{"));

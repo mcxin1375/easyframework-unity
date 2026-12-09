@@ -5,7 +5,7 @@
   "Namespace": "Game",
   "ClassPrefix": "",
   "ClassSuffix": "",
-  "OutputDataFileName": "ConfigData.bytes",
+  "OutputDataFileName": "ConfigData",
   "OutputDataType": "json",
   "RowDesc": 1,
   "RowKey": 2,

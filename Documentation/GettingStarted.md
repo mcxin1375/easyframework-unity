@@ -40,7 +40,7 @@ EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe
 EasyFramework.Tools/EasyFramework.Excel/EasyFramework.Excel.exe --config <配置文件路径>
 ```
 
-配置中的相对路径以配置文件所在目录为基准。命令行导出会清空配置的代码和数据输出目录，再写入生成结果；请为生成文件单独准备目录。
+配置中的相对路径以配置文件所在目录为基准。命令行导出只覆盖本次生成的文件，保留输出目录中的其他文件和 `.meta`；旧版本或其他格式的生成文件不会自动删除。
 
 在 Unity 中也可通过 `Project Settings > EasyFramework Tools > ExcelImporter` 安装 Excel 工具和直接编辑所选 JSON，并运行 `EasyFramework/Tools/ExcelImporter - Execute`。该入口先导出到临时目录，再更新生成文件，保留目标目录中的其他文件和 `.meta`。完整设置见 [ExcelImporter](Editor/ExcelImporter.md)。
 

@@ -32,11 +32,13 @@ EasyFramework.Excel.exe --config <配置文件路径>
 | `OutputDataPath` | 生成的数据文件目录。 |
 | `Namespace` | 生成代码的 C# 命名空间，默认 `Game`。 |
 | `ClassPrefix` / `ClassSuffix` | 表类名前后缀，默认为空。 |
-| `OutputDataFileName` | 数据文件名，默认 `ConfigData.bytes`。 |
-| `OutputDataType` | 数据格式，`json` 或 `binary`，默认 `json`。 |
+| `OutputDataFileName` | 数据文件名，不需要后缀，默认 `ConfigData`。 |
+| `OutputDataType` | 数据格式，`json` 或 `binary`，默认 `json`；分别输出 `.json` 和 `.bytes`。 |
 | `RowDesc` / `RowKey` / `RowType` / `RowCS` / `RowDataIndex` | 分别为说明、字段名、类型、客户端标记和数据起始行，行号从 1 开始，必须大于 0。 |
 
 例如，配置文件位于 Unity 工程根目录时，可以将输入设为 `../Config/Excels`、代码输出设为 `Assets/Scripts/Game.Data/Config`，数据输出设为 `Assets/Res_DLC/Config`。
+
+数据后缀由格式决定，例如 `OutputDataFileName` 为 `ConfigData` 或旧配置中的 `ConfigData.bytes` 时，JSON 都导出为 `ConfigData.json`，binary 都导出为 `ConfigData.bytes`。`.bytes` 是 Unity 识别二进制 `TextAsset` 使用的后缀。旧配置中的 `.json`、`.bytes` 或 `.bin` 后缀会被替换，名称中的其他点会保留：例如 `ConfigData.v1` 导出为 `ConfigData.v1.json` 或 `ConfigData.v1.bytes`。
 
 ## 加载导出的表
 
@@ -56,7 +58,11 @@ TableLoader tables = TableLoader.LoadFromFile(dataFilePath);
 
 ## 输出与失败处理
 
-Excel 命令行工具会清空配置的代码和数据输出目录。Unity 导入器从配置读取相同的输入与目标路径，先导出到临时目录，成功后只复制实际生成的文件到目标目录，保留已有的 `.meta` 和其他文件；旧的不同名数据文件不会自动删除。原始配置文件不会被修改，临时目录会在执行后清理。
+Excel 命令行工具只覆盖本次生成的文件，不清空代码和数据输出目录，也不会删除其他文件、子目录或 `.meta`。Unity 导入器从配置读取相同的输入与目标路径，先导出到临时目录，成功后只复制实际生成的文件到目标目录。原始配置文件不会被修改，临时目录会在执行后清理。
+
+生成的代码文件为 `Table.Class.g.cs`、`Table.Enum.g.cs` 和 `Table.Loader.g.cs`。升级后，旧的 `TableLoader.g.cs` 不会自动删除；如果它仍在编译目录中，请先迁移或移除旧文件及其 `.meta`，避免与新的 `Table.Loader.g.cs` 重复定义类型。
+
+从旧版工具升级或切换格式后，检查输出目录并移除不再使用的旧数据文件及其 `.meta`；例如，JSON 从 `ConfigData.bytes` 改为 `ConfigData.json` 后，两个同名资源同时存在可能影响按 `ConfigData` 加载或资源打包。确认项目没有依赖旧文件及其 GUID 后再移除；需要保留 GUID 时，请在 Unity 中迁移资源。
 
 导出器无法读取某个工作簿时可能输出 `WARN` 并跳过该文件，然后继续导出其他表格；此时需要查看日志，确认导出内容是否完整。
 
