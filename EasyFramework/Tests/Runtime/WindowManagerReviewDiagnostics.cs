@@ -80,6 +80,51 @@ namespace EasyFramework.Tests
                 Is.EqualTo(new IWindow[] { before, target }));
         }
 
+        [Test]
+        public void AsyncOpen_LoadHookFailureDestroysTheUnopenedWindow()
+        {
+            var manager = F.WindowManager;
+            var result = manager.OpenAsync<BrokenLoadWindow>().GetAwaiter().GetResult();
+            var window = BrokenLoadWindow.LastCreated;
+            _windows.Add(window);
+
+            Assert.That(result, Is.Null);
+            Assert.That(manager.GetWindow<BrokenLoadWindow>(), Is.Null);
+            Assert.That(window.Alive, Is.False);
+            Assert.That(window.WindowObject, Is.Null);
+            Assert.That(window.Component.Loads, Is.Zero);
+            Assert.That(window.Component.Opens, Is.Zero);
+            Assert.That(((QuietDebugger)FDebug.Debugger).LastException, Is.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void PreLoad_UsesOpenParametersOnlyWhenWindowIsOpened()
+        {
+            var manager = F.WindowManager;
+            var window = new ParameterizedPreLoadWindow();
+            IWindow api = window;
+            _windows.Add(window);
+            api.Create();
+            var layer = manager.GetLayerData(UILayer.HUD);
+            api.PreLoadAsync(layer).GetAwaiter().GetResult();
+            Track(window.WindowObject);
+            Assert.That(window.ParameterSets, Is.Zero);
+            Assert.That(window.ValueAtLoad, Is.Zero);
+
+            window.SetParams(123);
+            api.Open(layer);
+            Assert.That(window.ValueAtOpen, Is.EqualTo(123));
+            Assert.That(window.Loads, Is.EqualTo(1));
+            api.Destroy();
+
+            var opened = manager.OpenAsync<ParameterizedPreLoadWindow, int>(456).GetAwaiter().GetResult();
+            _windows.Add(opened);
+            Track(opened.WindowObject);
+            Assert.That(opened.ValueAtLoad, Is.EqualTo(456));
+            Assert.That(opened.ValueAtOpen, Is.EqualTo(456));
+            Assert.That(opened.Loads, Is.EqualTo(1));
+        }
+
         [UnityTest]
         public IEnumerator SameLayerOverlappingOpen_KeepsAcceptedOpenRegistered()
             => RejectedOpenPreservesPendingWindow(true);
@@ -464,12 +509,30 @@ namespace EasyFramework.Tests
             public BrokenLoadWindow() { LastCreated = this; }
             public readonly ProbeComponent Component = new();
             protected override GameObject CreateWindowObject(Transform parent) => new GameObject("BrokenLoadWindow", typeof(RectTransform));
+            protected override ETask<GameObject> CreateWindowObjectAsync(Transform parent)
+                => ETask.FromResult(new GameObject("BrokenLoadWindow", typeof(RectTransform)));
             protected override void OnWindowLoaded() => throw new InvalidOperationException("load hook failed");
         }
         public sealed class NullResourceWindow : Window
         {
             protected override GameObject CreateWindowObject(Transform parent) => null;
             protected override ETask<GameObject> CreateWindowObjectAsync(Transform parent) => ETask.FromResult<GameObject>(null);
+        }
+        public sealed class ParameterizedPreLoadWindow : Window, ITParams<int>
+        {
+            private int _value;
+            public ref readonly int T1 => ref _value;
+            public int ParameterSets, ValueAtLoad, ValueAtOpen, Loads;
+            public void SetParams(in int value) { _value = value; ParameterSets++; }
+            public void SetParams(object[] values) => SetParams((int)values[0]);
+            protected override ETask<GameObject> CreateWindowObjectAsync(Transform parent)
+            {
+                var obj = new GameObject("ParameterizedPreLoadWindow", typeof(RectTransform));
+                obj.transform.SetParent(parent, false);
+                return ETask.FromResult(obj);
+            }
+            protected override void OnWindowLoaded() { Loads++; ValueAtLoad = _value; }
+            protected override void OnOpen() { ValueAtOpen = _value; }
         }
         [WindowConfig(Layer = UILayer.Popup)]
         public sealed class ConfiguredLayerWindow : Window

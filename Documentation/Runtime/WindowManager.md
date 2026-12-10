@@ -32,6 +32,16 @@ UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当�
 | `Resolution` | UI 分辨率，可读写 |
 | `EventSystemEnabled` | UI 事件系统开关，可读写 |
 
+## 窗口预加载
+
+底层 `IWindow.PreLoadAsync(UILayerBehaviour)` 负责提前创建和初始化窗口对象：执行窗口与组件的 `OnWindowLoaded`，不执行 `OnAddListeners`、`OnOpen` 和 `OnRefresh`。首次加载后对象处于隐藏状态，之后调用 `IWindow.Open` 会复用该对象并执行打开流程。对已加载窗口再次预加载不会重新创建对象，也不会改变其打开或显示状态。
+
+业务仍通过 `F.WindowManager.OpenAsync` 打开窗口；管理器先设置打开参数、登记窗口层，再调用 `IWindow.PreLoadAsync`，完成后调用 `IWindow.Open`。管理器没有单独的预加载入口。如果自行创建并管理 `IWindow`，可以在调用 `Create` 后直接预加载，但该实例不会自动注册到管理器，也不会被 `F.WindowManager.Open<T>()` 复用；调用方需要自行完成打开、关闭和销毁。
+
+预加载接口不设置 `ITParams` 参数。自行先预加载再设置参数时，`OnWindowLoaded` 不能依赖之后才设置的参数。预加载完成前应等待操作结束再打开或销毁；加载中的重叠操作会被拒绝。通过管理器异步打开时，加载失败会记录异常、清理实例并返回 null，可再次尝试。
+
+如果 prefab 根对象默认激活，Unity 实例化时仍可能执行原生 `Awake` / `OnEnable`。框架会在 `OnWindowLoaded` 前隐藏预加载对象，并在打开时重新激活。
+
 ## 打开窗口
 
 | API | 说明 |
@@ -48,9 +58,9 @@ UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当�
 泛型窗口需要满足 `class, IWindow, new()`。优先使用泛型 API，这样窗口类型和参数约束可以在编译期检查。
 `IWindowManager` 不接受单次打开的层参数；新代码应让窗口通过 `WindowConfigAttribute` 声明层级。
 
-窗口入口在 Unity 主线程调用。Window 的对象在首次 Open / OpenAsync 时创建，IWindow.Create() 是管理器创建实例时的入口。异步加载由 IsLoading 标记保护，加载结束或抛错都会在 finally 中复位；仅在加载中直接重复调用 IWindow.Open / OpenAsync 时抛出 InvalidOperationException，已加载对象仍可复用。管理器在修改层登记前检查 IsLoading，重叠请求记录错误并返回 null，保留首个请求及其登记；打开过程抛错则清理对应实例并返回 null。资源对象为 null 也视为打开失败，后续请求可以重新创建。参数仍在管理器入口写入，拒绝的重叠请求也可能改变参数，因此同类型打开应顺序 await。
+窗口入口在 Unity 主线程调用。窗口对象在首次预加载或打开时创建，`IWindow.Create()` 是管理器创建窗口实例时的入口。`IWindow.PreLoadAsync(UILayerBehaviour)` 只负责加载和初始化，`IWindow.Open(UILayerBehaviour)` 负责打开；管理器的 `OpenAsync` 会依次执行这两步。异步加载由 IsLoading 标记保护，加载结束或抛错都会在 finally 中复位；加载中直接调用 IWindow.Open / PreLoadAsync 会抛出 InvalidOperationException，已加载对象仍可复用。管理器在修改层登记前检查 IsLoading，重叠请求记录错误并返回 null，保留首个请求及其登记；打开过程抛错则清理对应实例并返回 null。资源对象为 null 也视为加载或打开失败，后续请求可以重新创建。参数仍在管理器打开入口写入，拒绝的重叠打开请求也可能改变参数，因此同类型操作应顺序 await。
 
-Window 的 Alive 初始为 true，Close 后仍为 true，Destroy 入口将其置为 false；Create 不会重新激活已销毁的实例。Open / OpenAsync 在入口检查 Alive，为 false 时抛出包含窗口类型的 InvalidOperationException。通过管理器调用时，由管理器捕获并记录异常、返回 null；直接调用 IWindow 时由调用方处理异常。该入口检查不等于异步创建期间的取消或迟到对象回收。
+Window 的 Alive 初始为 true，Close 后仍为 true，Destroy 入口将其置为 false；Create 不会重新激活已销毁的实例。IWindow.Open / PreLoadAsync 在入口检查 Alive，为 false 时抛出包含窗口类型的 InvalidOperationException。通过管理器调用时，由管理器捕获并记录异常、返回 null；直接调用 IWindow 时由调用方处理异常。该入口检查不等于异步创建期间的取消或迟到对象回收。
 
 
 ## 关闭与销毁
@@ -127,7 +137,7 @@ public class HelloWorldWindow1 : Window
 
 `Window` 默认通过 `F.ResLoader` 加载资源对象，资源名必须与窗口类型名一致；上例中资源名为 `HelloWorldWindow1`。同步创建使用 `F.ResLoader.CreateObj(Type.Name, parent)`，异步创建使用 `F.ResLoader.CreateObjAsync(Type.Name, parent, this)`。如果默认规则满足需求，可以像上例一样直接调用基类实现；需要自定义资源来源时再重写这两个方法。
 
-窗口对象创建后先为组件 Register 注册 owner，再执行窗口与组件的 OnLoadObject；打开时注册监听器、执行 OnOpen 和刷新，关闭后重新打开不会重复 OnLoadObject，但会重新注册监听器。关闭时移除监听器、执行 OnClose 并隐藏 GameObject。加载、打开阶段的回调抛错会中止本次打开并由管理器清理；排序回调异常由 WindowLayerInfo 记录。
+窗口对象创建后先为组件 Register 注册 owner，再执行窗口与组件的 OnWindowLoaded；打开时注册监听器、执行 OnOpen 和刷新，关闭后重新打开不会重复 OnWindowLoaded，但会重新注册监听器。关闭时移除监听器、执行 OnClose 并隐藏 GameObject。加载、打开阶段的回调抛错会中止本次操作并由管理器清理；排序回调异常由 WindowLayerInfo 记录。
 
 ### 自动绑定 UI
 

@@ -20,7 +20,7 @@ namespace EasyFramework
         void Create();
         void Destroy();
         void Open(UILayerBehaviour uiLayer);
-        ETask OpenAsync(UILayerBehaviour uiLayer);
+        ETask PreLoadAsync(UILayerBehaviour uiLayer);
         void Close();
         void SetActive(bool enabled);
         void Refresh();

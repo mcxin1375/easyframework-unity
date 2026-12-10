@@ -19,6 +19,7 @@ namespace EasyFramework.Tests
         private object _oldManager;
         private FieldInfo _managerField;
         private IDebugger _debugger;
+        private readonly Dictionary<FieldInfo, object> _previousControllerInstances = new();
 
         [SetUp]
         public void Setup()
@@ -29,6 +30,13 @@ namespace EasyFramework.Tests
             _managerField = typeof(Singleton<>).MakeGenericType(type).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
             _oldManager = _managerField.GetValue(null);
             _managerField.SetValue(null, Activator.CreateInstance(type));
+            foreach (var controllerType in new[] { typeof(First), typeof(Second) })
+            {
+                var cache = typeof(Controller<>).MakeGenericType(controllerType)
+                    .GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+                _previousControllerInstances.Add(cache, cache.GetValue(null));
+                cache.SetValue(null, null);
+            }
             var root = Track(new GameObject("TestLayer", typeof(RectTransform), typeof(Canvas)));
             _layer = root.AddComponent<UILayerBehaviour>();
         }
@@ -40,9 +48,11 @@ namespace EasyFramework.Tests
             var second = F.ControllerManager.GetController<Second>();
             if (first != null) { first.ExitAction = null; first.EnterAction = null; first.ExitGate = null; }
             if (second != null) { second.ExitAction = null; second.EnterAction = null; second.ExitGate = null; }
-            F.ControllerManager.DestroyAsync<First>().GetAwaiter().GetResult();
-            F.ControllerManager.DestroyAsync<Second>().GetAwaiter().GetResult();
+            ((ControllerManager)F.ControllerManager).Destroy<First>();
+            ((ControllerManager)F.ControllerManager).Destroy<Second>();
             _managerField.SetValue(null, _oldManager);
+            foreach (var pair in _previousControllerInstances) pair.Key.SetValue(null, pair.Value);
+            _previousControllerInstances.Clear();
             foreach (var obj in _objects) if (obj != null) Object.Destroy(obj);
             _objects.Clear();
             FDebug.Debugger = _debugger;
@@ -65,7 +75,7 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ExitAll_ContinuesCleanupAfterOneControllerFails()
+        public void ExitAll_StopsAfterOneControllerFailsAndCanRetry()
         {
             var a = First.Instance;
             var b = Second.Instance;
@@ -75,10 +85,14 @@ namespace EasyFramework.Tests
             b.ExitAction = () => throw failure;
             Assert.That(Assert.Throws<InvalidOperationException>(
                 () => F.ControllerManager.ExitAllAsync().GetAwaiter().GetResult()), Is.SameAs(failure));
-            Assert.That(a.ExitCount, Is.EqualTo(1));
+            Assert.That(a.ExitCount, Is.Zero);
             Assert.That(b.ExitCount, Is.EqualTo(1));
-            Assert.That(a.RemoveCount, Is.EqualTo(1));
+            Assert.That(a.RemoveCount, Is.Zero);
             Assert.That(b.RemoveCount, Is.EqualTo(1));
+            Assert.That(F.ControllerManager.EnterList, Is.EqualTo(new IController[] { a }));
+            F.ControllerManager.ExitAllAsync().GetAwaiter().GetResult();
+            Assert.That(a.ExitCount, Is.EqualTo(1));
+            Assert.That(a.RemoveCount, Is.EqualTo(1));
             Assert.That(F.ControllerManager.EnterList, Is.Empty);
         }
 
@@ -147,14 +161,18 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ExitAll_PreservesControllersEnteredDuringExit()
+        public void ExitAll_RejectsAControllerEnterDuringExit()
         {
             var a = First.Instance;
             a.EnterAsync().GetAwaiter().GetResult();
-            a.ExitAction = () => Second.Instance.EnterAsync().GetAwaiter().GetResult();
+            Exception observed = null;
+            a.ExitAction = () => observed = Assert.Throws<InvalidOperationException>(
+                () => Second.Instance.EnterAsync().GetAwaiter().GetResult());
             F.ControllerManager.ExitAllAsync().GetAwaiter().GetResult();
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
             Assert.That(a.ExitCount, Is.EqualTo(1));
-            Assert.That(Second.Instance.IsEnter, Is.True);
+            Assert.That(F.ControllerManager.GetController<Second>(), Is.SameAs(Second.Instance));
+            Assert.That(Second.Instance.IsEnter, Is.False);
         }
 
         [UnityTest]
@@ -174,23 +192,25 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ExitAll_PreservesSameControllerReenteredDuringAnotherExit()
+        public void ExitAll_RejectsControllerOperationsDuringAnotherExit()
         {
             var a = First.Instance;
             var b = Second.Instance;
             a.EnterAsync().GetAwaiter().GetResult();
             b.EnterAsync().GetAwaiter().GetResult();
+            Exception exitError = null, enterError = null;
             b.ExitAction = () =>
             {
-                a.ExitAsync().GetAwaiter().GetResult();
-                a.EnterAsync().GetAwaiter().GetResult();
+                exitError = Assert.Throws<InvalidOperationException>(() => a.ExitAsync().GetAwaiter().GetResult());
+                enterError = Assert.Throws<InvalidOperationException>(() => a.EnterAsync().GetAwaiter().GetResult());
             };
 
             F.ControllerManager.ExitAllAsync().GetAwaiter().GetResult();
 
-            Assert.That(a.IsEnter, Is.True,
-                "The snapshot must not exit a new entry of the same Controller instance.");
-            Assert.That(F.ControllerManager.EnterList, Is.EqualTo(new IController[] { a }));
+            Assert.That(exitError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(enterError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(a.IsEnter, Is.False);
+            Assert.That(F.ControllerManager.EnterList, Is.Empty);
             Assert.That(a.ExitCount, Is.EqualTo(1));
             Assert.That(a.RemoveCount, Is.EqualTo(1));
             Assert.That(b.ExitCount, Is.EqualTo(1));
@@ -202,18 +222,18 @@ namespace EasyFramework.Tests
         {
             var window = new ProbeWindow();
             var windowI = window as IWindow;
-            var first = windowI.OpenAsync(_layer);
-            Assert.Throws<InvalidOperationException>(() => windowI.OpenAsync(_layer).GetAwaiter().GetResult());
+            var first = windowI.PreLoadAsync(_layer);
+            Assert.Throws<InvalidOperationException>(() => windowI.PreLoadAsync(_layer).GetAwaiter().GetResult());
             Assert.Throws<InvalidOperationException>(() => windowI.Open(_layer));
             // Rejected calls must not clear the first creation's flag.
-            Assert.Throws<InvalidOperationException>(() => windowI.OpenAsync(_layer).GetAwaiter().GetResult());
+            Assert.Throws<InvalidOperationException>(() => windowI.PreLoadAsync(_layer).GetAwaiter().GetResult());
             Assert.That(window.Requests, Is.EqualTo(1));
             var obj = Track(new GameObject("Window", typeof(RectTransform)));
             window.Gate.SetResult(obj);
             yield return Wait(() => first.GetAwaiter().IsCompleted);
             first.GetAwaiter().GetResult();
             windowI.Open(_layer);
-            windowI.OpenAsync(_layer).GetAwaiter().GetResult();
+            windowI.PreLoadAsync(_layer).GetAwaiter().GetResult();
             Assert.That(window.Creates, Is.EqualTo(1));
             Assert.That(window.Requests, Is.EqualTo(1));
             Assert.That(window.WindowObject, Is.SameAs(obj));
@@ -225,7 +245,7 @@ namespace EasyFramework.Tests
         {
             var window = new ProbeWindow();
             var windowI = window as IWindow;
-            var first = windowI.OpenAsync(_layer);
+            var first = windowI.PreLoadAsync(_layer);
             var failure = new InvalidOperationException("create failed");
             window.Gate.SetException(failure);
             yield return Wait(() => first.GetAwaiter().IsCompleted);
@@ -233,7 +253,7 @@ namespace EasyFramework.Tests
             Assert.That(((QuietDebugger)FDebug.Debugger).LastException, Is.SameAs(failure));
             Assert.That(window.IsLoading, Is.False);
             window.Gate = new TaskCompletionSource<GameObject>();
-            var retry = windowI.OpenAsync(_layer);
+            var retry = windowI.PreLoadAsync(_layer);
             var obj = Track(new GameObject("RetryWindow", typeof(RectTransform)));
             window.Gate.SetResult(obj);
             yield return Wait(() => retry.GetAwaiter().IsCompleted);
@@ -248,7 +268,7 @@ namespace EasyFramework.Tests
         {
             var window = new ProbeWindow();
             var windowI = window as IWindow;
-            var first = windowI.OpenAsync(_layer);
+            var first = windowI.PreLoadAsync(_layer);
             window.Gate.SetResult(null);
             yield return Wait(() => first.GetAwaiter().IsCompleted);
             Assert.Throws<ArgumentNullException>(() => first.GetAwaiter().GetResult());
@@ -290,11 +310,11 @@ namespace EasyFramework.Tests
             api.Destroy();
 
             var failure = asynchronous
-                ? Assert.Throws<InvalidOperationException>(() => api.OpenAsync(_layer).GetAwaiter().GetResult())
+                ? Assert.Throws<InvalidOperationException>(() => api.PreLoadAsync(_layer).GetAwaiter().GetResult())
                 : Assert.Throws<InvalidOperationException>(() => api.Open(_layer));
 
             Assert.That(failure.Message, Does.Contain(nameof(ProbeWindow)).And.Contain("destroyed"));
-            Assert.That(failure.Message, Does.StartWith(asynchronous ? "Window.OpenAsync(" : "Window.Open("));
+            Assert.That(failure.Message, Does.StartWith(asynchronous ? "Window.PreLoadAsync(" : "Window.Open("));
             Assert.That(api.Alive, Is.False);
             Assert.That(window.Requests, Is.EqualTo(1));
             Assert.That(window.Creates, Is.EqualTo(1));
@@ -597,13 +617,12 @@ namespace EasyFramework.Tests
         {
             public int ExitCount, RemoveCount, Updates, Lates, AsyncExits;
             public Action UpdateAction, ExitAction, EnterAction;
-            protected override void OnEnter() { EnterAction?.Invoke(); }
+            protected override ETask OnEnterAsync() { EnterAction?.Invoke(); return ETask.CompletedTask; }
             public TaskCompletionSource<bool> ExitGate;
             protected override void OnUpdate() { Updates++; UpdateAction?.Invoke(); }
             protected override void OnLateUpdate() { Lates++; }
             protected override void OnRemoveListeners() { RemoveCount++; }
-            protected override void OnExit() { ExitCount++; ExitAction?.Invoke(); }
-            protected override async ETask OnExitAsync() { AsyncExits++; if (ExitGate != null) await ExitGate.Task; }
+            protected override async ETask OnExitAsync() { ExitCount++; ExitAction?.Invoke(); AsyncExits++; if (ExitGate != null) await ExitGate.Task; }
         }
         public sealed class First : ProbeController<First> { }
         public sealed class Second : ProbeController<Second> { }

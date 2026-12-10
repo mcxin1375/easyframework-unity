@@ -92,9 +92,7 @@ namespace EasyFramework.Tests
         public int ActiveReads { get; private set; }
         public bool IsEnter => true;
         public bool IsActive { get { ActiveReads++; return true; } }
-        public bool UpdateEnabled => true;
         public void OnCreate() { }
-        public ETask OnPreEnterAsync() => ETask.CompletedTask;
         public ETask OnEnterAsync() => ETask.CompletedTask;
         public ETask OnExitAsync() => ETask.CompletedTask;
         public void OnSetActive(bool active) { }

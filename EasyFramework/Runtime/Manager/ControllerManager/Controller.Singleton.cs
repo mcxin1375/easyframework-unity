@@ -2,6 +2,14 @@ namespace EasyFramework
 {
     public abstract partial class Controller<T> where T : Controller<T>, new()
     {
-        public static T Instance => ControllerManager.Instance.GetOrCreateController<T>();
+        private static T _instance;
+        public static T Instance
+        {
+            get
+            {
+                _instance ??= ControllerManager.Instance.GetOrCreateController<T>();
+                return _instance;
+            }
+        }
     }
 }

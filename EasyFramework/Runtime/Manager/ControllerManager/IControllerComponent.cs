@@ -10,7 +10,6 @@ namespace EasyFramework
     {
         void Register(IController controller);
         void OnCreate();
-        ETask OnPreEnterAsync();
         ETask OnEnterAsync();
         ETask OnAfterEnterAsync();
         ETask OnExitAsync();

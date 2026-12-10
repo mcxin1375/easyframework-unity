@@ -291,7 +291,8 @@ namespace EasyFramework
             try
             {
                 windowLayerInfo.Add(window);
-                await window.OpenAsync(windowLayerInfo.LayerBehaviour);
+                await window.PreLoadAsync(windowLayerInfo.LayerBehaviour);
+                window.Open(windowLayerInfo.LayerBehaviour);
                 return window;
             }
             catch (Exception e)

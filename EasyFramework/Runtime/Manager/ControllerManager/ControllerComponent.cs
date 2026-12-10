@@ -12,26 +12,9 @@ namespace EasyFramework
         
         void IControllerComponent.Register(IController controller) => Controller = controller;
         void IControllerComponent.OnCreate() => OnCreate();
-        ETask IControllerComponent.OnPreEnterAsync()
-        {
-            OnPreEnter();
-            return OnPreEnterAsync();
-        }
-        ETask IControllerComponent.OnEnterAsync()
-        {
-            OnEnter();
-            return OnEnterAsync();
-        }
-        ETask IControllerComponent.OnAfterEnterAsync()
-        {
-            OnAfterEnter();
-            return OnAfterEnterAsync();
-        }
-        ETask IControllerComponent.OnExitAsync()
-        {
-            OnExit();
-            return OnExitAsync();
-        }
+        ETask IControllerComponent.OnEnterAsync() => OnEnterAsync();
+        ETask IControllerComponent.OnAfterEnterAsync() => OnAfterEnterAsync();
+        ETask IControllerComponent.OnExitAsync() => OnExitAsync();
         void IControllerComponent.OnAddListeners() => OnAddListeners();
         void IControllerComponent.OnRemoveListeners() => OnRemoveListeners();
         void IControllerComponent.OnUpdate() => OnUpdate();
@@ -39,13 +22,8 @@ namespace EasyFramework
         void IControllerComponent.OnDestroy() => OnDestroy();
         void IControllerComponent.OnSetActive(bool isActive) => OnSetActive(isActive);
         protected virtual void OnCreate() { }
-        protected virtual void OnPreEnter() { }
-        protected virtual ETask OnPreEnterAsync() => ETask.CompletedTask;
-        protected virtual void OnEnter() { }
         protected virtual ETask OnEnterAsync() => ETask.CompletedTask;
-        protected virtual void OnAfterEnter() { }
         protected virtual ETask OnAfterEnterAsync() => ETask.CompletedTask;
-        protected virtual void OnExit() { }
         protected virtual ETask OnExitAsync() => ETask.CompletedTask;
         protected virtual void OnSetActive(bool isActive) { }
         protected virtual void OnAddListeners() { }

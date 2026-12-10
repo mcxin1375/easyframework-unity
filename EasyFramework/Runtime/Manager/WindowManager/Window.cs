@@ -46,7 +46,7 @@ namespace EasyFramework
             _componentList.Add(component);
             component.Register(this);
         }
-        private void InitWindowObject()
+        private void InitWindowObject(bool preLoad = false)
         {
             WindowObject.name = GetType().Name;
             RectTransform = WindowObject.transform as RectTransform;
@@ -65,6 +65,7 @@ namespace EasyFramework
             var comps = WindowObject.GetComponentsInChildren<IWindowComponent>();
             foreach (var comp in comps) RegisterComponent(comp);
 
+            if (preLoad) WindowObject.SetActive(false);
             OnWindowLoaded();
             if (_componentList.Count > 0) foreach (var ex in _componentList) ex.OnWindowLoaded();
         }
@@ -126,14 +127,14 @@ namespace EasyFramework
             
             Refresh();
         }
-        async ETask IWindow.OpenAsync(UILayerBehaviour uiLayer)
+        async ETask IWindow.PreLoadAsync(UILayerBehaviour uiLayer)
         {
-            if (!Alive) throw new InvalidOperationException($"Window.OpenAsync({Type.Name}): window has been destroyed.");
+            if (!Alive) throw new InvalidOperationException($"Window.PreLoadAsync({Type.Name}): window has been destroyed.");
             if (IsLoading) throw new InvalidOperationException("Window creation is already in loading.");
             
-            LayerBehaviour = uiLayer;
             if (WindowObject == null)
             {
+                LayerBehaviour = uiLayer;
                 IsLoading = true;
 
                 try
@@ -149,10 +150,8 @@ namespace EasyFramework
                 if (WindowObject == null)
                     throw new ArgumentNullException($"Window object is null. Type: {Type.Name}");
                 
-                InitWindowObject();
+                InitWindowObject(preLoad: true);
             }
-            
-            (this as IWindow).Open(uiLayer);
         }
 
         void IWindow.Close()

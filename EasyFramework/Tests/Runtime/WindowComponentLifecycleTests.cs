@@ -42,18 +42,38 @@ namespace EasyFramework.Tests
         }
 
         [UnityTest]
-        public IEnumerator AsynchronousOpen_RegistersComponentsAfterLoadingAndPreservesLifecycleOnReopen()
+        public IEnumerator PreLoad_InitializesComponentsWithoutOpeningAndReusesThemOnOpen()
         {
             IWindow api = _window;
             api.Create();
-            var opening = api.OpenAsync(_layer);
-            Assert.That(opening.GetAwaiter().IsCompleted, Is.False);
+            var loading = api.PreLoadAsync(_layer);
+            Assert.That(loading.GetAwaiter().IsCompleted, Is.False);
             Assert.That(_window.WindowObject, Is.Null);
             Assert.That(_window.Events, Is.Empty, "Callbacks must wait for the loaded object.");
-            _window.Gate.SetResult(new GameObject("AsyncComponentWindow", typeof(RectTransform)));
-            for (int frame = 0; frame < 120 && !opening.GetAwaiter().IsCompleted; frame++) yield return null;
-            Assert.That(opening.GetAwaiter().IsCompleted, Is.True);
-            opening.GetAwaiter().GetResult();
+            var obj = new GameObject("AsyncComponentWindow", typeof(RectTransform));
+            var child = new GameObject("Child", typeof(RectTransform));
+            child.transform.SetParent(obj.transform, false);
+            var childComponent = child.AddComponent<ChildComponent>();
+            _window.Gate.SetResult(obj);
+            for (int frame = 0; frame < 120 && !loading.GetAwaiter().IsCompleted; frame++) yield return null;
+            Assert.That(loading.GetAwaiter().IsCompleted, Is.True);
+            loading.GetAwaiter().GetResult();
+
+            Assert.That(_window.IsOpen, Is.False);
+            Assert.That(_window.WindowObject.activeSelf, Is.False);
+            Assert.That(_window.ActiveAtLoad, Is.False);
+            Assert.That(_window.ComponentsRegisteredAtLoad, Is.True);
+            Assert.That(_window.Events, Is.EqualTo(new[] { "window.load", "plain.load", "typed.load" }));
+            Assert.That(_window.Adds, Is.Zero);
+            Assert.That(_window.Plain.Adds, Is.Zero);
+            Assert.That(_window.Typed.Adds, Is.Zero);
+            Assert.That(childComponent.Window, Is.SameAs(_window));
+            Assert.That(childComponent.Loads, Is.EqualTo(1));
+            Assert.That(childComponent.ActiveAtLoad, Is.False);
+            Assert.That(childComponent.Opens, Is.Zero);
+
+            api.Open(_layer);
+            Assert.That(childComponent.Opens, Is.EqualTo(1));
             AssertLoadedAndOpenedOnce();
             VerifyCloseReopenAndDestroy();
         }
@@ -84,8 +104,17 @@ namespace EasyFramework.Tests
         {
             IWindow api = _window;
             var loadedObject = _window.WindowObject;
+            int eventCount = _window.Events.Count;
+            api.PreLoadAsync(_layer).GetAwaiter().GetResult();
+            Assert.That(_window.IsOpen, Is.True);
+            Assert.That(loadedObject.activeSelf, Is.True);
+            Assert.That(_window.Events.Count, Is.EqualTo(eventCount));
             api.Close();
             Assert.That(_window.IsOpen, Is.False);
+            eventCount = _window.Events.Count;
+            api.PreLoadAsync(_layer).GetAwaiter().GetResult();
+            Assert.That(loadedObject.activeSelf, Is.False);
+            Assert.That(_window.Events.Count, Is.EqualTo(eventCount));
             api.Open(_layer);
             Assert.That(_window.WindowObject, Is.SameAs(loadedObject));
             Assert.That(_window.Loads, Is.EqualTo(1));
@@ -129,6 +158,7 @@ namespace EasyFramework.Tests
             public readonly TypedComponent Typed = new();
             public readonly TaskCompletionSource<GameObject> Gate = new();
             public bool ComponentsRegisteredAtLoad;
+            public bool ActiveAtLoad;
             public int Loads, Adds, Closes, Destroys;
 
             protected override GameObject CreateWindowObject(Transform parent)
@@ -147,6 +177,7 @@ namespace EasyFramework.Tests
             {
                 Loads++;
                 ComponentsRegisteredAtLoad = ReferenceEquals(Plain.Owner, this) && ReferenceEquals(Typed.Window, this);
+                ActiveAtLoad = WindowObject.activeSelf;
                 Events.Add("window.load");
             }
             protected override void OnAddListeners() { Adds++; Events.Add("window.add"); }
@@ -180,6 +211,14 @@ namespace EasyFramework.Tests
             protected override void OnRefresh() { Window.Events.Add("typed.refresh"); }
             protected override void OnClose() { Closes++; Window.Events.Add("typed.close"); }
             protected override void OnDestroy() { Destroys++; Window.Events.Add("typed.destroy"); }
+        }
+
+        public sealed class ChildComponent : WindowBehaviour<LifecycleWindow>
+        {
+            public int Loads, Opens;
+            public bool ActiveAtLoad;
+            protected override void OnWindowLoaded() { Loads++; ActiveAtLoad = gameObject.activeInHierarchy; }
+            protected override void OnOpen() { Opens++; }
         }
     }
 }

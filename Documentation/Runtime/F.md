@@ -16,7 +16,7 @@ public static class GameBootstrap
 
 public sealed class GameController : Controller<GameController>
 {
-    protected override void OnEnter() => FDebug.Log("Game entered");
+    protected override ETask OnEnterAsync() { FDebug.Log("Game entered"); return ETask.CompletedTask; }
 }
 ```
 

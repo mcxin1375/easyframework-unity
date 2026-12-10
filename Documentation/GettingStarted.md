@@ -76,11 +76,11 @@ public sealed class Bootstrap : MonoBehaviour
 
 public sealed class GameController : Controller<GameController>
 {
-    protected override void OnEnter() => Debug.Log("Game entered");
+    protected override ETask OnEnterAsync() { Debug.Log("Game entered"); return ETask.CompletedTask; }
 }
 ```
 
-框架不会自动调用 F.InitializeAsync()；先等待初始化，再使用资源、窗口和 DLC。业务通过 GameController.Instance.EnterAsync(...) 进入，通过 Instance.ExitAsync() 退出；基类入口将调用转发到 F.ControllerManager，状态和参数写入时机由管理器统一处理。退出后保留实例缓存，后续进入复用；不提供公开 DestroyAsync。OnAddListeners / OnRemoveListeners 及监听去重在 Controller 内部实现。
+框架不会自动调用 F.InitializeAsync()；先等待初始化，再使用资源、窗口和 DLC。业务通过 GameController.Instance.EnterAsync(...) 进入，通过 Instance.ExitAsync() 退出；扩展方法将调用转发给 ControllerManager。退出后保留实例缓存，后续进入复用；不提供公开 Destroy。OnAddListeners / OnRemoveListeners 及监听去重在 Controller 内部实现。进入和退出生命周期异常的处理方式见 [Controller 文档](Runtime/ControllerManager.md)。
 
 资源加载和清理的最小调用见 [Runtime/ResourceExample.cs](../Samples~/Runtime/ResourceExample.cs)：`RunAsync(string resourceName = "Cube", Transform parent = null)` 先等待初始化，通过局部 `IResRequest` 创建实例，并在 `finally` 中销毁实例、令请求不再存活，再以同一个请求调用 `Unload`。该模板展示一次完整使用范围；跨帧持有时，业务自行保存请求和实例，退出后释放，并在异步完成后检查自身生命周期。
 

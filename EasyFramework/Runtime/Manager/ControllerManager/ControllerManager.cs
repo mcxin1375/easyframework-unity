@@ -1,298 +1,166 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.ExceptionServices;
 
 namespace EasyFramework
 {
     internal class ControllerManager : Singleton<ControllerManager>, IControllerManager, IFrameworkTick
     {
-        private enum Operation { None, Creating, Entering, Exiting, Destroying }
-
-        private sealed class Entry
-        {
-            public readonly Type Type;
-            public IController Controller;
-            public Operation Operation;
-            public bool InStack;
-            public long Generation;
-            public long ActivationVersion;
-
-            public Entry(Type type) => Type = type;
-        }
-
-        private readonly struct Registration
-        {
-            public readonly Entry Entry;
-            public readonly long Generation;
-            public Registration(Entry entry) { Entry = entry; Generation = entry.Generation; }
-        }
-
-        private readonly Dictionary<Type, Entry> _entries = new();
+        private readonly Dictionary<Type, IController> _controllers = new();
         private readonly List<IController> _enterList = new();
-        private readonly List<Registration> _updateList = new();
-        private Entry _active;
+        private readonly List<IController> _updateList = new();
+        private bool _operating;
         private bool _refresh;
 
         public IController TopController => _enterList.Count > 0 ? _enterList[^1] : null;
         public IReadOnlyList<IController> EnterList => _enterList;
-        public bool HasEnter(IController controller) => TryGetEntry(controller, out var entry) && entry.InStack;
-        public bool HasActive(IController controller) => TryGetEntry(controller, out var entry) && ReferenceEquals(_active, entry);
-        public T GetController<T>() where T : class, IController
-            => _entries.TryGetValue(typeof(T), out var entry) ? entry.Controller as T : null;
+        internal bool HasEnter(IController controller) => _enterList.Contains(controller);
+        internal bool HasActive(IController controller) => controller != null && ReferenceEquals(TopController, controller);
+        public bool HasEnter<T>() where T : class, IController, new() => HasEnter(GetController<T>());
+        public bool HasActive<T>() where T : class, IController, new() => HasActive(GetController<T>());
+        public T GetController<T>() where T : class, IController => _controllers.TryGetValue(typeof(T), out var controller) ? controller as T : null;
 
         protected override void OnCreate() => FBehaviour.Instance.Add(this);
         protected override void OnDestroy() => FBehaviour.Instance?.Remove(this);
 
         internal T GetOrCreateController<T>() where T : class, IController, new()
-            => (T)GetOrCreateEntry<T>().Controller;
-
-        private Entry GetOrCreateEntry<T>() where T : class, IController, new()
         {
             var type = typeof(T);
-            if (_entries.TryGetValue(type, out var existing))
-            {
-                if (existing.Controller == null) throw new InvalidOperationException($"Controller {type.Name} is being constructed.");
-                return existing;
-            }
+            if (_controllers.TryGetValue(type, out var existing)) return (T)existing;
 
-            var entry = new Entry(type) { Operation = Operation.Creating };
-            _entries.Add(type, entry);
             try
             {
-                entry.Controller = new T();
-                entry.Controller.OnCreate();
-                return entry;
+                var controller = new T();
+                _controllers.Add(type, controller);
+                controller.OnCreate();
+                return controller;
             }
-            catch
-            {
-                _entries.Remove(type);
-                throw;
-            }
-            finally { entry.Operation = Operation.None; }
+            catch { _controllers.Remove(type); throw; }
         }
 
-        private static void BeginOperation(Entry entry, Operation operation)
+        public ETask<T> EnterAsync<T>() where T : class, IController, new() => EnterAsync(GetOrCreateController<T>());
+
+        public ETask<T> EnterAsync<T, T1>(in T1 p1) where T : class, IController, ITParams<T1>, new() => EnterAsync<T, T1>(GetOrCreateController<T>(), in p1);
+
+        public ETask<T> EnterAsync<T, T1, T2>(in T1 p1, in T2 p2) where T : class, IController, ITParams<T1, T2>, new()
+            => EnterAsync<T, T1, T2>(GetOrCreateController<T>(), in p1, in p2);
+
+        public ETask<T> EnterAsync<T, T1, T2, T3>(in T1 p1, in T2 p2, in T3 p3) where T : class, IController, ITParams<T1, T2, T3>, new()
+            => EnterAsync<T, T1, T2, T3>(GetOrCreateController<T>(), in p1, in p2, in p3);
+
+        internal ETask<T> EnterAsync<T>(T t) where T : class, IController
         {
-            if (entry.Operation != Operation.None)
-                throw new InvalidOperationException($"Controller {entry.Type.Name} is already {entry.Operation}.");
-            entry.Operation = operation;
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            if (t is ITParams parameters) parameters.SetParamsDefault();
+            return EnterCore(t);
         }
 
-        private Entry BeginEnter<T>() where T : class, IController, new()
+        internal ETask<T> EnterAsync<T, T1>(T t, in T1 p1) where T : class, IController, ITParams<T1>
         {
-            var entry = GetOrCreateEntry<T>();
-            BeginOperation(entry, Operation.Entering);
-            return entry;
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            t.SetParams(in p1);
+            return EnterCore(t);
         }
 
-        private Entry BeginEnter(IController controller)
+        internal ETask<T> EnterAsync<T, T1, T2>(T t, in T1 p1, in T2 p2) where T : class, IController, ITParams<T1, T2>
         {
-            if (!TryGetEntry(controller, out var entry))
-                throw new InvalidOperationException("The Controller instance is not owned by this manager.");
-            BeginOperation(entry, Operation.Entering);
-            return entry;
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            t.SetParams(in p1, in p2);
+            return EnterCore(t);
         }
 
-        public ETask<T> EnterAsync<T>() where T : class, IController, new()
+        internal ETask<T> EnterAsync<T, T1, T2, T3>(T t, in T1 p1, in T2 p2, in T3 p3) where T : class, IController, ITParams<T1, T2, T3>
         {
-            var entry = BeginEnter<T>();
-            try { if (entry.Controller is ITParams parameters) parameters.SetParamsDefault(); }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
+            if (t == null) throw new ArgumentNullException(nameof(t));
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            t.SetParams(in p1, in p2, in p3);
+            return EnterCore(t);
         }
 
-        internal ETask<T> EnterInstanceAsync<T>(T controller) where T : class, IController
+        private async ETask<T> EnterCore<T>(T controller) where T : class, IController
         {
-            var entry = BeginEnter(controller);
-            try { if (controller is ITParams parameters) parameters.SetParamsDefault(); }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        public ETask<T> EnterAsync<T, T1>(in T1 p1) where T : class, IController, ITParams<T1>, new()
-        {
-            var entry = BeginEnter<T>();
-            try { ((T)entry.Controller).SetParams(in p1); }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        public ETask<T> EnterAsync<T, T1, T2>(in T1 p1, in T2 p2)
-            where T : class, IController, ITParams<T1, T2>, new()
-        {
-            var entry = BeginEnter<T>();
-            try { ((T)entry.Controller).SetParams(in p1, in p2); }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        public ETask<T> EnterAsync<T, T1, T2, T3>(in T1 p1, in T2 p2, in T3 p3)
-            where T : class, IController, ITParams<T1, T2, T3>, new()
-        {
-            var entry = BeginEnter<T>();
-            try { ((T)entry.Controller).SetParams(in p1, in p2, in p3); }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        internal ETask<T> EnterWithParamsAsync<T, T1>(T controller, in T1 p1)
-            where T : class, IController
-        {
-            var entry = BeginEnter(controller);
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            _operating = true;
             try
             {
-                if (controller is not ITParams<T1> parameters)
-                    throw new ArgumentException($"Controller {entry.Type.Name} does not implement the supplied ITParams signature.");
-                parameters.SetParams(in p1);
+                var previous = TopController;
+                _enterList.Remove(controller);
+                _enterList.Add(controller);
+                InvalidateFrame(controller);
+                RefreshActive(previous);
+
+                await controller.OnEnterAsync();
             }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
+            catch (Exception ex) { FDebug.LogException(ex); }
+            finally { _operating = false; }
+            return controller;
         }
 
-        internal ETask<T> EnterWithParamsAsync<T, T1, T2>(T controller, in T1 p1, in T2 p2)
-            where T : class, IController
+        public ETask ExitAsync<T>() where T : class, IController => ExitAsync(GetController<T>());
+
+        internal async ETask ExitAsync(IController controller)
         {
-            var entry = BeginEnter(controller);
+            if (_operating) throw new InvalidOperationException("ControllerManager is already processing a lifecycle operation.");
+            if (!_enterList.Contains(controller)) return;
+            
+            _operating = true;
             try
             {
-                if (controller is not ITParams<T1, T2> parameters)
-                    throw new ArgumentException($"Controller {entry.Type.Name} does not implement the supplied ITParams signature.");
-                parameters.SetParams(in p1, in p2);
+                var previous = TopController;
+                _enterList.Remove(controller);
+                InvalidateFrame(controller);
+                RefreshActive(previous);
+
+                await controller.OnExitAsync();
             }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        internal ETask<T> EnterWithParamsAsync<T, T1, T2, T3>(T controller, in T1 p1, in T2 p2, in T3 p3)
-            where T : class, IController
-        {
-            var entry = BeginEnter(controller);
-            try
-            {
-                if (controller is not ITParams<T1, T2, T3> parameters)
-                    throw new ArgumentException($"Controller {entry.Type.Name} does not implement the supplied ITParams signature.");
-                parameters.SetParams(in p1, in p2, in p3);
-            }
-            catch { entry.Operation = Operation.None; throw; }
-            return EnterCore<T>(entry);
-        }
-
-        private async ETask<T> EnterCore<T>(Entry entry) where T : class, IController
-        {
-            try
-            {
-                await entry.Controller.OnPreEnterAsync();
-
-                entry.InStack = true;
-                entry.Generation++;
-                _enterList.Remove(entry.Controller);
-                _enterList.Add(entry.Controller);
-                _refresh = true;
-                RefreshActive();
-
-                await entry.Controller.OnEnterAsync();
-            }
-            finally { entry.Operation = Operation.None; }
-
-            return (T)entry.Controller;
-        }
-
-        public ETask ExitAsync<T>() where T : class, IController
-            => _entries.TryGetValue(typeof(T), out var entry) ? ExitCore(entry) : ETask.CompletedTask;
-
-        public ETask ExitAsync(IController controller)
-            => TryGetEntry(controller, out var entry) ? ExitCore(entry) : ETask.CompletedTask;
-
-        private async ETask ExitCore(Entry entry)
-        {
-            BeginOperation(entry, Operation.Exiting);
-            try
-            {
-                if (!entry.InStack) return;
-                await ExitStages(entry);
-            }
-            finally { entry.Operation = Operation.None; }
-
-        }
-
-        private async ETask ExitStages(Entry entry)
-        {
-            entry.InStack = false;
-            _enterList.Remove(entry.Controller);
-            _refresh = true;
-            RefreshActive();
-
-            await entry.Controller.OnExitAsync();
+            catch (Exception ex) { FDebug.LogException(ex); }
+            finally { _operating = false; }
         }
 
         public async ETask ExitAllAsync()
         {
-            var batch = CaptureEntered();
-            List<Exception> errors = null;
-            for (int i = batch.Length - 1; i >= 0; i--)
+            if (_operating) FDebug.LogWarning("ControllerManager is already processing a lifecycle operation.");
+            while (_enterList.Count > 0)
             {
-                if (!IsCurrent(batch[i])) continue;
-                try { await ExitCore(batch[i].Entry); }
-                catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
-            }
-            if (errors?.Count == 1) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-            if (errors?.Count > 1) throw new AggregateException(errors);
-        }
-
-        internal ETask DestroyAsync<T>() where T : class, IController
-            => _entries.TryGetValue(typeof(T), out var entry) ? DestroyCore(entry) : ETask.CompletedTask;
-
-        internal ETask DestroyAsync(IController controller)
-            => TryGetEntry(controller, out var entry) ? DestroyCore(entry) : ETask.CompletedTask;
-
-        private async ETask DestroyCore(Entry entry)
-        {
-            BeginOperation(entry, Operation.Destroying);
-            try
-            {
-                if (entry.InStack)
+                try
                 {
-                    await ExitStages(entry);
+                    await ExitAsync(_enterList[^1]);
                 }
-                entry.Controller.OnDestroy();
-                _entries.Remove(entry.Type);
-                _refresh = true;
+                catch (Exception ex) { FDebug.LogException(ex); }
             }
-            finally { entry.Operation = Operation.None; }
-
         }
 
-        private bool TryGetEntry(IController controller, out Entry entry)
+        internal void Destroy<T>() where T : class, IController => Destroy(GetController<T>());
+
+        internal void Destroy(IController controller)
         {
-            if (controller != null && _entries.TryGetValue(controller.GetType(), out entry)
-                && ReferenceEquals(entry.Controller, controller)) return true;
-            entry = null;
-            return false;
+            if (controller == null) return;
+            var previous = TopController;
+            if (_enterList.Remove(controller))
+            {
+                InvalidateFrame(controller);
+                RefreshActive(previous);
+            }
+            controller.OnDestroy();
+            var type = controller.GetType();
+            if (_controllers.TryGetValue(type, out var current) && ReferenceEquals(current, controller)) _controllers.Remove(type);
         }
 
-        private void RefreshActive()
+        private void RefreshActive(IController previous)
         {
-            TryGetEntry(TopController, out var next);
-            if (ReferenceEquals(next, _active)) return;
-            var previous = _active;
-            _active = next;
-            if (previous != null) previous.ActivationVersion++;
-            long nextVersion = next == null ? 0 : ++next.ActivationVersion;
-            previous?.Controller.OnSetActive(false);
-            if (next != null && next.ActivationVersion == nextVersion && ReferenceEquals(_active, next))
-                next.Controller.OnSetActive(true);
+            var next = TopController;
+            if (ReferenceEquals(next, previous)) return;
+            previous?.OnSetActive(false);
+            next?.OnSetActive(true);
         }
 
-        private Registration[] CaptureEntered()
+        private void InvalidateFrame(IController controller)
         {
-            var batch = new Registration[_enterList.Count];
-            for (int i = 0; i < batch.Length; i++) batch[i] = new Registration(_entries[_enterList[i].GetType()]);
-            return batch;
+            _refresh = true;
+            for (int i = 0; i < _updateList.Count; i++) if (ReferenceEquals(_updateList[i], controller)) _updateList[i] = null;
         }
-
-        private bool IsCurrent(Registration registration)
-            => registration.Entry.InStack && registration.Entry.Generation == registration.Generation
-                && TryGetEntry(registration.Entry.Controller, out var current) && ReferenceEquals(current, registration.Entry);
 
         void IFrameworkTick.OnUpdate()
         {
@@ -300,8 +168,7 @@ namespace EasyFramework
             {
                 _refresh = false;
                 _updateList.Clear();
-                foreach (var controller in _enterList)
-                    _updateList.Add(new Registration(_entries[controller.GetType()]));
+                _updateList.AddRange(_enterList);
             }
             DispatchFrame(false);
         }
@@ -311,14 +178,14 @@ namespace EasyFramework
 
         private void DispatchFrame(bool late)
         {
-            foreach (var registration in _updateList)
+            for (int i = 0; i < _updateList.Count; i++)
             {
                 try
                 {
-                    if (!IsCurrent(registration) || !registration.Entry.Controller.UpdateEnabled) continue;
-                    var entry = registration.Entry;
-                    if (late) entry.Controller.OnLateUpdate();
-                    else entry.Controller.OnUpdate();
+                    var controller = _updateList[i];
+                    if (controller == null) continue;
+                    if (late) controller.OnLateUpdate();
+                    else controller.OnUpdate();
                 }
                 catch (Exception error) { FDebug.LogException(error); }
             }

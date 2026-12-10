@@ -10,13 +10,14 @@ namespace EasyFramework.Tests
 {
     public class ControllerManagerTests
     {
-        private IControllerManager _manager;
+        private ControllerManager _manager;
         private object _previousManager;
         private FieldInfo _instanceField;
         private IDebugger _previousDebugger;
         private readonly List<IController> _controllers = new();
         private readonly Dictionary<IController, Func<IController>> _queries = new();
         private readonly List<Action> _removeEventHandlers = new();
+        private readonly Dictionary<FieldInfo, object> _previousControllerInstances = new();
 
         [SetUp]
         public void Setup()
@@ -27,10 +28,20 @@ namespace EasyFramework.Tests
             _instanceField = typeof(Singleton<>).MakeGenericType(type)
                 .GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
             _previousManager = _instanceField.GetValue(null);
-            _manager = (IControllerManager)Activator.CreateInstance(type);
+            _manager = (ControllerManager)Activator.CreateInstance(type);
             _instanceField.SetValue(null, _manager);
+            foreach (var controllerType in new[]
+                { typeof(First), typeof(Second), typeof(ParameterController), typeof(TwoParameters),
+                    typeof(ThreeParameters), typeof(ExplicitParameterController), typeof(CreationController) })
+            {
+                var cache = typeof(Controller<>).MakeGenericType(controllerType)
+                    .GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+                _previousControllerInstances.Add(cache, cache.GetValue(null));
+                cache.SetValue(null, null);
+            }
             CreationController.FailCreate = false;
             CreationController.Creations = 0;
+            CreationController.CreateAction = null;
         }
 
         [TearDown]
@@ -44,11 +55,13 @@ namespace EasyFramework.Tests
             {
                 var controller = _controllers[i];
                 if (!ReferenceEquals(_queries[controller](), controller)) continue;
-                _manager.DestroyAsync(controller).GetAwaiter().GetResult();
+                _manager.Destroy(controller);
             }
             _controllers.Clear();
             _queries.Clear();
             _instanceField.SetValue(null, _previousManager);
+            foreach (var pair in _previousControllerInstances) pair.Key.SetValue(null, pair.Value);
+            _previousControllerInstances.Clear();
             FDebug.Debugger = _previousDebugger;
         }
 
@@ -68,14 +81,49 @@ namespace EasyFramework.Tests
             Assert.That(controller.Adds, Is.EqualTo(1));
             Assert.That(controller.Component.Adds, Is.EqualTo(1));
             Before(controller, "controller.create", "component.create");
-            Before(controller, "controller.pre", "component.pre");
-            Before(controller, "component.pre", "controller.add");
+            Before(controller, "component.create", "controller.add");
             Before(controller, "controller.add", "component.add");
             Before(controller, "component.add", "controller.enter");
-            Before(controller, "controller.enter", "controller.enterAsync");
-            Before(controller, "controller.enterAsync", "component.enter");
+            Before(controller, "controller.enter", "component.enter");
             Before(controller, "component.enter", "controller.after");
             Before(controller, "controller.after", "component.after");
+        }
+
+        [Test]
+        public void GenericStateQueries_TrackEnteredAndActiveTypesWithoutCreatingInstances()
+        {
+            Assert.That(_manager.GetController<First>(), Is.Null);
+            Assert.That(_manager.HasEnter<First>(), Is.False);
+            Assert.That(_manager.HasActive<First>(), Is.False);
+            Assert.That(_manager.HasEnter(null), Is.False);
+            Assert.That(_manager.HasActive(null), Is.False);
+            Assert.That(_manager.GetController<First>(), Is.Null);
+
+            var first = Track(First.Instance);
+            Assert.That(_manager.HasEnter<First>(), Is.False);
+            Assert.That(_manager.HasActive<First>(), Is.False);
+
+            _manager.EnterAsync<First>(first).GetAwaiter().GetResult();
+            var second = Enter<Second>();
+            Assert.That(_manager.HasEnter<First>(), Is.True);
+            Assert.That(_manager.HasActive<First>(), Is.False);
+            Assert.That(_manager.HasEnter<Second>(), Is.True);
+            Assert.That(_manager.HasActive<Second>(), Is.True);
+            Assert.That(_manager.HasEnter(first), Is.True);
+            Assert.That(_manager.HasActive(first), Is.False);
+            Assert.That(_manager.HasEnter(second), Is.True);
+            Assert.That(_manager.HasActive(second), Is.True);
+
+            _manager.ExitAsync(second).GetAwaiter().GetResult();
+            Assert.That(_manager.HasEnter<Second>(), Is.False);
+            Assert.That(_manager.HasActive<Second>(), Is.False);
+            Assert.That(_manager.HasActive<First>(), Is.True);
+
+            _manager.ExitAsync(first).GetAwaiter().GetResult();
+            Assert.That(_manager.HasEnter<First>(), Is.False);
+            Assert.That(_manager.HasActive<First>(), Is.False);
+            Assert.That(_manager.HasEnter(first), Is.False);
+            Assert.That(_manager.HasActive(first), Is.False);
         }
 
         [Test]
@@ -89,7 +137,6 @@ namespace EasyFramework.Tests
             Assert.That(reentered, Is.SameAs(controller));
             Assert.That(controller.T1, Is.EqualTo(23));
             Assert.That(controller.ValueAtEnter, Is.EqualTo(23));
-            Assert.That(controller.Pres, Is.EqualTo(2));
             Assert.That(controller.Enters, Is.EqualTo(2));
             Assert.That(controller.Afters, Is.EqualTo(2));
             Assert.That(controller.Component.Enters, Is.EqualTo(2));
@@ -162,24 +209,90 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void InstanceEnter_RejectsUnsupportedParameterTypesAndArityWithoutChangingTheEntry()
+        public void InstanceEnter_RequiresMatchingParameterInterfaces()
+        {
+            var signatures = new[]
+            {
+                (valid: new[] { typeof(ParameterController), typeof(int) },
+                    invalid: new[] { typeof(ParameterController), typeof(string) }),
+                (valid: new[] { typeof(TwoParameters), typeof(int), typeof(string) },
+                    invalid: new[] { typeof(TwoParameters), typeof(int), typeof(bool) }),
+                (valid: new[] { typeof(ThreeParameters), typeof(int), typeof(string), typeof(bool) },
+                    invalid: new[] { typeof(ThreeParameters), typeof(int), typeof(string), typeof(int) })
+            };
+
+            var methods = typeof(IControllerExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static);
+            foreach (var signature in signatures)
+            {
+                var method = Array.Find(methods, candidate => candidate.Name == "EnterAsync"
+                    && candidate.GetGenericArguments().Length == signature.valid.Length);
+                Assert.That(method, Is.Not.Null);
+                Assert.DoesNotThrow(() => method.MakeGenericMethod(signature.valid));
+                Assert.Throws<ArgumentException>(() => method.MakeGenericMethod(signature.invalid));
+            }
+        }
+
+        [Test]
+        public void InstanceEnter_SupportsExplicitParameterImplementations()
+        {
+            var controller = Track(ExplicitParameterController.Instance);
+            int events = 0;
+            Action entered = () => events++;
+            controller.OnEnterEvent += entered;
+            _removeEventHandlers.Add(() => controller.OnEnterEvent -= entered);
+
+            Assert.That(controller.EnterAsync(11).GetAwaiter().GetResult(), Is.SameAs(controller));
+            Assert.That(controller.ValueAtEnter, Is.EqualTo(11));
+            Assert.That(controller.EnterAsync<ExplicitParameterController, int>(23).GetAwaiter().GetResult(),
+                Is.SameAs(controller));
+            Assert.That(controller.ValueAtEnter, Is.EqualTo(23));
+            Assert.That(events, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void InstanceEnter_ParameterSetterFailureSkipsTheEnterEvent()
         {
             var controller = Track(ParameterController.Instance);
-            controller.EnterAsync(11).GetAwaiter().GetResult();
+            var failure = new InvalidOperationException("parameters failed");
+            int events = 0;
+            Action entered = () => events++;
+            controller.OnEnterEvent += entered;
+            _removeEventHandlers.Add(() => controller.OnEnterEvent -= entered);
+            controller.ParametersAction = () => throw failure;
 
-            Assert.That(Capture(() => controller.EnterAsync("invalid").GetAwaiter().GetResult()),
-                Is.InstanceOf<ArgumentException>());
-            Assert.That(Capture(() => controller.EnterAsync(7, "invalid").GetAwaiter().GetResult()),
-                Is.InstanceOf<ArgumentException>());
-            Assert.That(Capture(() => controller.EnterAsync(7, "invalid", true).GetAwaiter().GetResult()),
-                Is.InstanceOf<ArgumentException>());
-            Assert.That(controller.T1, Is.EqualTo(11));
-            Assert.That(controller.ParameterSets, Is.EqualTo(1));
+            Assert.That(Capture(() => controller.EnterAsync(4).GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(controller.IsEnter, Is.False);
+            Assert.That(events, Is.Zero);
+
+            controller.ParametersAction = null;
+            controller.EnterAsync(6).GetAwaiter().GetResult();
+            Assert.That(controller.ValueAtEnter, Is.EqualTo(6));
+            Assert.That(events, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void InstanceEnter_EventRunsBeforeTheManagerReleasesItsOperation()
+        {
+            var controller = Track(ParameterController.Instance);
+            int events = 0;
+            Exception reenterError = null;
+            Action entered = () =>
+            {
+                events++;
+                reenterError = Capture(() => controller.EnterAsync(19).GetAwaiter().GetResult());
+            };
+            controller.OnEnterEvent += entered;
+            _removeEventHandlers.Add(() => controller.OnEnterEvent -= entered);
+
+            Assert.That(controller.EnterAsync(7).GetAwaiter().GetResult(), Is.SameAs(controller));
+            Assert.That(reenterError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(controller.ValueAtEnter, Is.EqualTo(7));
             Assert.That(controller.Enters, Is.EqualTo(1));
-            Assert.That(controller.IsEnter, Is.True);
+            Assert.That(events, Is.EqualTo(1));
 
-            controller.EnterAsync(23).GetAwaiter().GetResult();
-            Assert.That(controller.ValueAtEnter, Is.EqualTo(23));
+            controller.OnEnterEvent -= entered;
+            controller.EnterAsync(19).GetAwaiter().GetResult();
+            Assert.That(controller.ValueAtEnter, Is.EqualTo(19));
             Assert.That(controller.Enters, Is.EqualTo(2));
         }
 
@@ -191,6 +304,8 @@ namespace EasyFramework.Tests
             var entering = controller.EnterAsync(17);
             var suppliedError = Capture(() => controller.EnterAsync(99).GetAwaiter().GetResult());
             var defaultError = Capture(() => controller.EnterAsync().GetAwaiter().GetResult());
+            var directError = Capture(() => _manager.EnterAsync<ParameterController, int>(controller, 100)
+                .GetAwaiter().GetResult());
             int valueWhileEntering = controller.T1;
             int defaultsWhileEntering = controller.Defaults;
             controller.EnterGate.SetResult(true);
@@ -199,6 +314,7 @@ namespace EasyFramework.Tests
 
             Assert.That(suppliedError, Is.TypeOf<InvalidOperationException>());
             Assert.That(defaultError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(directError, Is.TypeOf<InvalidOperationException>());
             Assert.That(valueWhileEntering, Is.EqualTo(17));
             Assert.That(defaultsWhileEntering, Is.Zero);
             Assert.That(controller.T1, Is.EqualTo(17));
@@ -210,13 +326,29 @@ namespace EasyFramework.Tests
         public void PublicControllerContract_DoesNotExposeDestroyOrListenerDispatch()
         {
             foreach (var method in typeof(IControllerManager).GetMethods())
-                Assert.That(method.Name, Is.Not.EqualTo("DestroyAsync"));
+            {
+                Assert.That(method.Name, Is.Not.EqualTo("DestroyAsync").And.Not.EqualTo("Destroy"));
+                if (method.Name == "HasEnter" || method.Name == "HasActive" || method.Name == "ExitAsync")
+                    Assert.That(method.GetParameters(), Is.Empty);
+                if (method.Name == "EnterAsync")
+                    Assert.That(method.GetParameters().Length, Is.EqualTo(method.GetGenericArguments().Length - 1));
+            }
             foreach (var method in _manager.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance))
-                Assert.That(method.Name, Is.Not.EqualTo("DestroyAsync"));
+                Assert.That(method.Name, Is.Not.EqualTo("DestroyAsync").And.Not.EqualTo("Destroy"));
             Assert.That(typeof(Controller<First>).GetMethod("DestroyAsync",
                 BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static), Is.Null);
+            Assert.That(typeof(Controller<First>).GetMethod("Destroy", BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static), Is.Null);
+            Assert.That(typeof(Controller<First>).GetMethod("ExitAsync", BindingFlags.Public | BindingFlags.Instance), Is.Null);
             Assert.That(typeof(IController).GetMethod("OnAddListeners"), Is.Null);
             Assert.That(typeof(IController).GetMethod("OnRemoveListeners"), Is.Null);
+            Assert.That(typeof(IController).GetProperty("UpdateEnabled"), Is.Null);
+            Assert.That(typeof(IController).GetMethod("OnPreEnterAsync"), Is.Null);
+            Assert.That(typeof(IControllerComponent).GetMethod("OnPreEnterAsync"), Is.Null);
+            foreach (var method in new[] { "OnEnter", "OnAfterEnter", "OnExit" })
+            {
+                Assert.That(typeof(Controller<First>).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance), Is.Null);
+                Assert.That(typeof(ControllerComponent).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance), Is.Null);
+            }
             Assert.That(typeof(IController).GetMethod("OnAfterEnterAsync"), Is.Null);
             Assert.That(typeof(IController).GetMethod("OnEntered"), Is.Null);
             Assert.That(typeof(IController).GetMethod("OnExited"), Is.Null);
@@ -259,8 +391,7 @@ namespace EasyFramework.Tests
             {
                 Capture(() => _manager.EnterAsync<ParameterController, int>(99).GetAwaiter().GetResult()),
                 Capture(() => _manager.EnterAsync<ParameterController>().GetAwaiter().GetResult()),
-                Capture(() => _manager.ExitAsync<ParameterController>().GetAwaiter().GetResult()),
-                Capture(() => _manager.DestroyAsync<ParameterController>().GetAwaiter().GetResult())
+                Capture(() => _manager.ExitAsync<ParameterController>().GetAwaiter().GetResult())
             };
             int valueWhileEntering = controller.T1;
             controller.EnterGate.SetResult(true);
@@ -276,24 +407,179 @@ namespace EasyFramework.Tests
         }
 
         [UnityTest]
-        public IEnumerator PreEnterWait_HasNotChangedStackYetAndRejectsExit()
+        public IEnumerator PendingEnter_RejectsOperationsAcrossTheManagerBeforeTheyChangeState()
         {
-            var controller = Track(First.Instance);
-            controller.PreGate = new TaskCompletionSource<bool>();
+            var first = Track(First.Instance);
+            var other = Track(ParameterController.Instance);
+            var external = new ParameterController();
+            first.EnterGate = new TaskCompletionSource<bool>();
             var entering = _manager.EnterAsync<First>();
-            bool enteredDuringPreparation = controller.IsEnter;
-            var error = Capture(() => _manager.ExitAsync<First>().GetAwaiter().GetResult());
-            controller.PreGate.SetResult(true);
+            var created = Track(CreationController.Instance);
+
+            var errors = new[]
+            {
+                Capture(() => _manager.EnterAsync<ParameterController, int>(7)),
+                Capture(() => other.EnterAsync(9)),
+                Capture(() => external.EnterAsync(10)),
+                Capture(() => _manager.EnterAsync<CreationController>()),
+                Capture(() => _manager.EnterAsync<Second>()),
+                Capture(() => _manager.ExitAsync<Second>().GetAwaiter().GetResult()),
+                Capture(() => _manager.ExitAsync(other).GetAwaiter().GetResult()),
+                Capture(() => other.ExitAsync().GetAwaiter().GetResult()),
+                Capture(() => external.ExitAsync().GetAwaiter().GetResult()),
+                Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult())
+            };
+
+            foreach (var error in errors) Assert.That(error, Is.TypeOf<InvalidOperationException>());
+            Assert.That(_manager.GetController<CreationController>(), Is.SameAs(created));
+            Assert.That(CreationController.Creations, Is.EqualTo(1));
+            Assert.That(created.IsEnter, Is.False);
+            var second = _manager.GetController<Second>();
+            Assert.That(second, Is.Not.Null);
+            Track(second);
+            Assert.That(second.Creates, Is.EqualTo(1));
+            Assert.That(second.IsEnter, Is.False);
+            Assert.That(other.ParameterSets, Is.Zero);
+            Assert.That(external.ParameterSets, Is.Zero);
+            Assert.That(other.IsEnter, Is.False);
+            Assert.That(first.IsEnter, Is.True);
+
+            first.EnterGate.SetResult(true);
             yield return Wait(() => entering.GetAwaiter().IsCompleted);
             entering.GetAwaiter().GetResult();
-
-            Assert.That(enteredDuringPreparation, Is.False);
-            Assert.That(error, Is.TypeOf<InvalidOperationException>());
-            Assert.That(controller.IsEnter, Is.True);
+            Assert.That(_manager.EnterAsync<ParameterController, int>(11).GetAwaiter().GetResult(), Is.SameAs(other));
+            Assert.That(other.ValueAtEnter, Is.EqualTo(11));
         }
 
         [UnityTest]
-        public IEnumerator Exiting_RejectsEnterExitAndDestroyUntilCleanupCompletes()
+        public IEnumerator PendingExitAll_RejectsOtherOperationsUntilTheWholeBatchCompletes()
+        {
+            var first = Enter<First>();
+            var second = Enter<Second>();
+            second.ExitGate = new TaskCompletionSource<bool>();
+            var exiting = _manager.ExitAllAsync();
+
+            Assert.That(Capture(() => _manager.EnterAsync<First>()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(Capture(() => _manager.ExitAsync<First>().GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(first.IsEnter, Is.True);
+            Assert.That(second.IsEnter, Is.False);
+
+            second.ExitGate.SetResult(true);
+            yield return Wait(() => exiting.GetAwaiter().IsCompleted);
+            exiting.GetAwaiter().GetResult();
+            Assert.That(_manager.EnterList, Is.Empty);
+            Assert.That(first.Exits, Is.EqualTo(1));
+            Assert.That(second.Exits, Is.EqualTo(1));
+            Assert.That(_manager.EnterAsync<First>().GetAwaiter().GetResult(), Is.SameAs(first));
+        }
+
+        [UnityTest]
+        public IEnumerator ExitConflicts_AreReportedWhenTheReturnedTasksAreConsumed()
+        {
+            var controller = Track(First.Instance);
+            controller.EnterGate = new TaskCompletionSource<bool>();
+            var entering = _manager.EnterAsync<First>();
+
+            var exit = _manager.ExitAsync<First>();
+            var exitAll = _manager.ExitAllAsync();
+            Assert.That(exit.GetAwaiter().IsCompleted, Is.True);
+            Assert.That(exitAll.GetAwaiter().IsCompleted, Is.True);
+            Assert.That(Capture(() => exit.GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(Capture(() => exitAll.GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(controller.IsEnter, Is.True);
+
+            controller.EnterGate.SetResult(true);
+            yield return Wait(() => entering.GetAwaiter().IsCompleted);
+            entering.GetAwaiter().GetResult();
+        }
+
+        [UnityTest]
+        public IEnumerator Destroy_DoesNotChangeThePendingOperationGuard()
+        {
+            var first = Track(First.Instance);
+            var second = Enter<Second>();
+            first.EnterGate = new TaskCompletionSource<bool>();
+            var entering = _manager.EnterAsync<First>();
+
+            _manager.Destroy(second);
+
+            Assert.That(second.IsEnter, Is.False);
+            Assert.That(second.Exits, Is.Zero);
+            Assert.That(second.Destroys, Is.EqualTo(1));
+            Assert.That(_manager.GetController<Second>(), Is.Null);
+            Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+
+            first.EnterGate.SetResult(true);
+            yield return Wait(() => entering.GetAwaiter().IsCompleted);
+            entering.GetAwaiter().GetResult();
+            Assert.That(first.IsEnter, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CreationFailure_DoesNotReleaseAnExistingEnterOperation()
+        {
+            var first = Track(First.Instance);
+            first.EnterGate = new TaskCompletionSource<bool>();
+            var entering = _manager.EnterAsync<First>();
+            CreationController.FailCreate = true;
+
+            var creationError = Capture(() => _manager.GetOrCreateController<CreationController>());
+            Assert.That(creationError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(creationError.Message, Is.EqualTo("creation failed"));
+            Assert.That(_manager.GetController<CreationController>(), Is.Null);
+            Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+
+            CreationController.FailCreate = false;
+            first.EnterGate.SetResult(true);
+            yield return Wait(() => entering.GetAwaiter().IsCompleted);
+            entering.GetAwaiter().GetResult();
+            Assert.That(first.IsEnter, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PendingEnterFailure_ReleasesTheManagerForAnotherController()
+        {
+            var first = Track(First.Instance);
+            var failure = new InvalidOperationException("async enter failed");
+            first.EnterGate = new TaskCompletionSource<bool>();
+            var entering = _manager.EnterAsync<First>();
+
+            first.EnterGate.SetException(failure);
+            yield return Wait(() => entering.GetAwaiter().IsCompleted);
+            Assert.That(Capture(() => entering.GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(first.IsEnter, Is.True);
+            Assert.That(Enter<Second>().IsEnter, Is.True);
+        }
+
+        [Test]
+        public void CreatingController_DoesNotBlockOtherLifecycleOperations()
+        {
+            var first = Enter<First>();
+            Exception exitError = null, enterError = null, batchError = null;
+            CreationController.CreateAction = () =>
+            {
+                exitError = Capture(() => _manager.ExitAsync<First>().GetAwaiter().GetResult());
+                enterError = Capture(() => _manager.EnterAsync<Second>().GetAwaiter().GetResult());
+                batchError = Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult());
+            };
+
+            var created = Enter<CreationController>();
+            CreationController.CreateAction = null;
+
+            Assert.That(exitError, Is.Null);
+            Assert.That(enterError, Is.Null);
+            Assert.That(batchError, Is.Null);
+            Assert.That(first.IsEnter, Is.False);
+            Assert.That(created.IsEnter, Is.True);
+            var second = _manager.GetController<Second>();
+            Assert.That(second, Is.Not.Null);
+            Track(second);
+            Assert.That(second.IsEnter, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Exiting_RejectsEnterAndExitUntilCleanupCompletes()
         {
             var controller = Enter<First>();
             controller.ExitGate = new TaskCompletionSource<bool>();
@@ -302,8 +588,10 @@ namespace EasyFramework.Tests
             var errors = new[]
             {
                 Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult()),
+                Capture(() => _manager.EnterAsync<Second>().GetAwaiter().GetResult()),
                 Capture(() => _manager.ExitAsync<First>().GetAwaiter().GetResult()),
-                Capture(() => _manager.DestroyAsync<First>().GetAwaiter().GetResult())
+                Capture(() => _manager.ExitAsync<Second>().GetAwaiter().GetResult()),
+                Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult())
             };
             controller.ExitGate.SetResult(true);
             yield return Wait(() => exiting.GetAwaiter().IsCompleted);
@@ -319,22 +607,47 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ParameterSetter_RunsInsideTheEnterOperationGuard()
+        public void ParameterSetter_CanCompleteAnotherEnterBeforeTheOuterEnter()
         {
             var controller = Track(ParameterController.Instance);
-            Exception observed = null;
+            var other = Track(Second.Instance);
             controller.ParametersAction = () =>
-                observed = Capture(() => _manager.EnterAsync<ParameterController, int>(100).GetAwaiter().GetResult());
+                _manager.EnterAsync<Second>().GetAwaiter().GetResult();
 
             _manager.EnterAsync<ParameterController, int>(7).GetAwaiter().GetResult();
 
-            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
+            Assert.That(other.Enters, Is.EqualTo(1));
+            Assert.That(controller.Enters, Is.EqualTo(1));
+            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { other, controller }));
             Assert.That(controller.ParameterSets, Is.EqualTo(1));
             Assert.That(controller.T1, Is.EqualTo(7));
         }
 
+        [UnityTest]
+        public IEnumerator ParameterSetter_StartingPendingEnterDoesNotOverwriteTheActiveOperation()
+        {
+            var controller = Track(ParameterController.Instance);
+            var other = Track(Second.Instance);
+            other.EnterGate = new TaskCompletionSource<bool>();
+            ETask<Second> nested = default;
+            controller.ParametersAction = () => nested = _manager.EnterAsync<Second>();
+
+            var outer = _manager.EnterAsync<ParameterController, int>(7);
+
+            Assert.That(Capture(() => outer.GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(Capture(() => _manager.ExitAsync<Second>().GetAwaiter().GetResult()), Is.TypeOf<InvalidOperationException>());
+            Assert.That(controller.T1, Is.EqualTo(7));
+            Assert.That(controller.IsEnter, Is.False);
+            Assert.That(other.IsEnter, Is.True);
+
+            other.EnterGate.SetResult(true);
+            yield return Wait(() => nested.GetAwaiter().IsCompleted);
+            Assert.That(nested.GetAwaiter().GetResult(), Is.SameAs(other));
+            Assert.That(_manager.TopController, Is.SameAs(other));
+        }
+
         [Test]
-        public void ParameterSetterFailure_PropagatesAndReleasesTheOperationGuard()
+        public void ParameterSetterFailure_PropagatesWithoutStartingEnter()
         {
             var controller = Track(ParameterController.Instance);
             var failure = new InvalidOperationException("parameters failed");
@@ -349,34 +662,18 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void FirstPreEnterFailure_LeavesTheControllerOutOfTheStackAndCanRetry()
-        {
-            var controller = Track(First.Instance);
-            var failure = new InvalidOperationException("prepare failed");
-            controller.PreAction = () => throw failure;
-
-            Assert.That(Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult()), Is.SameAs(failure));
-            Assert.That(controller.IsEnter, Is.False);
-            Assert.That(controller.Adds, Is.Zero);
-            controller.PreAction = null;
-            _manager.EnterAsync<First>().GetAwaiter().GetResult();
-            Assert.That(controller.IsEnter, Is.True);
-            Assert.That(controller.Creates, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void ReenterPreFailure_KeepsOldStackPositionButDoesNotRollBackNewParameters()
+        public void ReenterFailure_PromotesTheControllerAndKeepsNewParameters()
         {
             var controller = Track(_manager.EnterAsync<ParameterController, int>(1).GetAwaiter().GetResult());
             var other = Enter<Second>();
-            var failure = new InvalidOperationException("refresh preparation failed");
-            controller.PreAction = () => throw failure;
+            var failure = new InvalidOperationException("refresh enter failed");
+            controller.EnterAction = () => throw failure;
 
             Assert.That(Capture(() => _manager.EnterAsync<ParameterController, int>(2).GetAwaiter().GetResult()),
                 Is.SameAs(failure));
-            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { controller, other }));
+            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { other, controller }));
             Assert.That(controller.T1, Is.EqualTo(2));
-            Assert.That(controller.Enters, Is.EqualTo(1));
+            Assert.That(controller.Enters, Is.EqualTo(2));
             Assert.That(controller.Adds, Is.EqualTo(1));
         }
 
@@ -421,34 +718,59 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void EnterCompletionEvent_CanExitTheSameControllerAfterItsGuardIsReleased()
+        public void ManagerEnter_EventRunsAfterComponentsAndBeforeTheGuardIsReleased()
         {
             var controller = Track(First.Instance);
+            Exception exitError = null;
             Action exit = () =>
             {
                 controller.Events.Add("controller.enterEvent");
-                controller.ExitAsync().GetAwaiter().GetResult();
+                exitError = Capture(() => controller.ExitAsync().GetAwaiter().GetResult());
             };
             controller.OnEnterEvent += exit;
             _removeEventHandlers.Add(() => controller.OnEnterEvent -= exit);
 
-            var result = controller.EnterAsync().GetAwaiter().GetResult();
+            var result = _manager.EnterAsync<First>().GetAwaiter().GetResult();
 
             Assert.That(result, Is.SameAs(controller));
             Assert.That(controller.Afters, Is.EqualTo(1));
             Before(controller, "component.after", "controller.enterEvent");
+            Assert.That(exitError, Is.TypeOf<InvalidOperationException>());
+            Assert.That(controller.IsEnter, Is.True);
+            Assert.That(controller.Exits, Is.Zero);
+            controller.ExitAsync().GetAwaiter().GetResult();
             Assert.That(controller.IsEnter, Is.False);
             Assert.That(controller.Exits, Is.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator ManagerEnter_EventWaitsForTheComponentAfterEnterAsync()
+        {
+            var controller = Track(First.Instance);
+            controller.Component.AfterGate = new TaskCompletionSource<bool>();
+            Action entered = () => controller.Events.Add("controller.enterEvent");
+            controller.OnEnterEvent += entered;
+            _removeEventHandlers.Add(() => controller.OnEnterEvent -= entered);
+
+            var entering = _manager.EnterAsync<First>();
+            Assert.That(entering.GetAwaiter().IsCompleted, Is.False);
+            Assert.That(controller.Events, Has.No.Member("controller.enterEvent"));
+
+            controller.Component.AfterGate.SetResult(true);
+            yield return Wait(() => entering.GetAwaiter().IsCompleted);
+            Assert.That(entering.GetAwaiter().GetResult(), Is.SameAs(controller));
+            Before(controller, "component.after", "controller.enterEvent");
+        }
+
         [Test]
-        public void ExitCompletionEvent_CanReenterTheSameControllerWithNewParameters()
+        public void ExitEvent_RunsAfterComponentsAndRejectsReentryUntilExitCompletes()
         {
             var controller = Track(_manager.EnterAsync<ParameterController, int>(3).GetAwaiter().GetResult());
+            Exception observed = null;
             Action reenter = () =>
             {
                 controller.Events.Add("controller.exitEvent");
-                controller.EnterAsync(9).GetAwaiter().GetResult();
+                observed = Capture(() => controller.EnterAsync(9).GetAwaiter().GetResult());
             };
             controller.OnExitEvent += reenter;
             _removeEventHandlers.Add(() => controller.OnExitEvent -= reenter);
@@ -456,10 +778,51 @@ namespace EasyFramework.Tests
             controller.ExitAsync().GetAwaiter().GetResult();
 
             Before(controller, "component.exit", "controller.exitEvent");
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
+            Assert.That(controller.IsEnter, Is.False);
+            Assert.That(controller.T1, Is.EqualTo(3));
+            controller.EnterAsync(9).GetAwaiter().GetResult();
             Assert.That(controller.IsEnter, Is.True);
             Assert.That(controller.T1, Is.EqualTo(9));
             Assert.That(controller.Enters, Is.EqualTo(2));
             Assert.That(controller.Adds, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator ExitEvent_WaitsForComponentAsyncCleanup()
+        {
+            var controller = Enter<First>();
+            controller.Component.ExitGate = new TaskCompletionSource<bool>();
+            Action exited = () => controller.Events.Add("controller.exitEvent");
+            controller.OnExitEvent += exited;
+            _removeEventHandlers.Add(() => controller.OnExitEvent -= exited);
+
+            var exiting = _manager.ExitAsync<First>();
+            Assert.That(exiting.GetAwaiter().IsCompleted, Is.False);
+            Assert.That(controller.Events, Has.No.Member("controller.exitEvent"));
+
+            controller.Component.ExitGate.SetResult(true);
+            yield return Wait(() => exiting.GetAwaiter().IsCompleted);
+            exiting.GetAwaiter().GetResult();
+            Before(controller, "component.exit", "controller.exitEvent");
+        }
+
+        [Test]
+        public void ExitEvent_IsNotSentWhenComponentAsyncCleanupFails()
+        {
+            var controller = Enter<First>();
+            var failure = new InvalidOperationException("component exit failed");
+            controller.Component.ExitGate = new TaskCompletionSource<bool>();
+            controller.Component.ExitGate.SetException(failure);
+            int events = 0;
+            Action exited = () => events++;
+            controller.OnExitEvent += exited;
+            _removeEventHandlers.Add(() => controller.OnExitEvent -= exited);
+
+            Assert.That(Capture(() => controller.ExitAsync().GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(controller.IsEnter, Is.False);
+            Assert.That(events, Is.Zero);
+            Assert.That(_manager.EnterAsync<First>().GetAwaiter().GetResult(), Is.SameAs(controller));
         }
 
         [Test]
@@ -486,7 +849,7 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void InstanceCompletionEventErrors_PropagateAfterManagerCompletionWithoutRollback()
+        public void EnterAndExitEventErrors_PropagateWithoutRollingBackCommittedState()
         {
             var controller = Track(First.Instance);
             var enterError = new InvalidOperationException("enter event failed");
@@ -496,7 +859,7 @@ namespace EasyFramework.Tests
             controller.OnEnterEvent += entered;
             _removeEventHandlers.Add(() => controller.OnEnterEvent -= entered);
 
-            Assert.That(Capture(() => controller.EnterAsync().GetAwaiter().GetResult()), Is.SameAs(enterError));
+            Assert.That(Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult()), Is.SameAs(enterError));
             Assert.That(controller.IsEnter, Is.True);
             controller.OnEnterEvent -= entered;
             controller.OnExitEvent += exited;
@@ -514,7 +877,7 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ManagerLifecycleCallsAndBulkExit_DoNotSendControllerInstanceEvents()
+        public void ManagerAndInstanceEntriesAndExitsSendTheirLifecycleEvents()
         {
             var controller = Track(ParameterController.Instance);
             int enters = 0, exits = 0;
@@ -527,19 +890,24 @@ namespace EasyFramework.Tests
 
             _manager.EnterAsync<ParameterController, int>(3).GetAwaiter().GetResult();
             _manager.ExitAsync<ParameterController>().GetAwaiter().GetResult();
-            Assert.That(enters, Is.Zero);
-            Assert.That(exits, Is.Zero);
+            Assert.That(enters, Is.EqualTo(1));
+            Assert.That(exits, Is.EqualTo(1));
 
             controller.EnterAsync(9).GetAwaiter().GetResult();
-            Assert.That(enters, Is.EqualTo(1));
+            Assert.That(enters, Is.EqualTo(2));
             _manager.ExitAllAsync().GetAwaiter().GetResult();
-            Assert.That(exits, Is.Zero);
+            Assert.That(exits, Is.EqualTo(2));
 
             controller.EnterAsync().GetAwaiter().GetResult();
             controller.ExitAsync().GetAwaiter().GetResult();
             controller.ExitAsync().GetAwaiter().GetResult();
-            Assert.That(enters, Is.EqualTo(2));
-            Assert.That(exits, Is.EqualTo(1), "A settled duplicate exit does not send another completion event.");
+            Assert.That(enters, Is.EqualTo(3));
+            Assert.That(exits, Is.EqualTo(3), "A settled duplicate exit does not send another completion event.");
+
+            controller.EnterAsync().GetAwaiter().GetResult();
+            ((IController)controller).ExitAsync().GetAwaiter().GetResult();
+            Assert.That(enters, Is.EqualTo(4));
+            Assert.That(exits, Is.EqualTo(4));
         }
 
         [Test]
@@ -565,58 +933,68 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void UnmanagedInstanceEntry_IsRejectedWithoutEnteringOrSendingEventsOnAnotherInstance()
+        public void ExternalInstanceEntry_UsesTheGivenObjectWithoutTouchingTheGenericInstance()
         {
             var managed = Track(ParameterController.Instance);
-            var unowned = new ParameterController();
-            int events = 0;
-            unowned.OnEnterEvent += () => events++;
+            var external = new ParameterController();
+            int events = 0, exits = 0;
+            external.OnEnterEvent += () => events++;
+            external.OnExitEvent += () => exits++;
 
-            Assert.That(Capture(() => unowned.EnterAsync().GetAwaiter().GetResult()),
-                Is.TypeOf<InvalidOperationException>());
-            Assert.That(Capture(() => unowned.EnterAsync(9).GetAwaiter().GetResult()),
-                Is.TypeOf<InvalidOperationException>());
+            Assert.That(external.EnterAsync(9).GetAwaiter().GetResult(), Is.SameAs(external));
+            Assert.That(external.ValueAtEnter, Is.EqualTo(9));
+            Assert.That(external.Creates, Is.Zero);
+            Assert.That(external.Component.Creates, Is.Zero);
             Assert.That(_manager.GetController<ParameterController>(), Is.SameAs(managed));
+            Assert.That(_manager.HasEnter<ParameterController>(), Is.False);
+            Assert.That(_manager.HasActive<ParameterController>(), Is.False);
             Assert.That(managed.Enters, Is.Zero);
-            Assert.That(events, Is.Zero);
+            Assert.That(events, Is.EqualTo(1));
+            Assert.That(external.IsEnter, Is.True);
+
+            external.ExitAsync().GetAwaiter().GetResult();
+            Assert.That(external.IsEnter, Is.False);
+            Assert.That(external.Exits, Is.EqualTo(1));
+            Assert.That(exits, Is.EqualTo(1));
             Assert.That(_manager.EnterList, Is.Empty);
         }
 
         [Test]
-        public void ExitAll_DoesNotExitANewEntryOfTheSameInstance()
+        public void ExitAll_RejectsNestedExitAndContinuesTheBatch()
         {
             var first = Enter<First>();
             var second = Enter<Second>();
+            Exception observed = null;
             second.ExitAction = () =>
-            {
-                _manager.ExitAsync<First>().GetAwaiter().GetResult();
-                _manager.EnterAsync<First>().GetAwaiter().GetResult();
-            };
+                observed = Capture(() => _manager.ExitAsync<First>().GetAwaiter().GetResult());
 
             _manager.ExitAllAsync().GetAwaiter().GetResult();
 
-            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { first }));
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
+            Assert.That(_manager.EnterList, Is.Empty);
             Assert.That(first.Exits, Is.EqualTo(1));
-            Assert.That(first.Enters, Is.EqualTo(2));
+            Assert.That(second.Exits, Is.EqualTo(1));
         }
 
         [Test]
-        public void ExitAll_DoesNotExitARefreshedEntryStillInTheStack()
+        public void ExitAll_RejectsNestedEnterAndContinuesTheBatch()
         {
             var first = Enter<First>();
             var second = Enter<Second>();
-            second.ExitAction = () => _manager.EnterAsync<First>().GetAwaiter().GetResult();
+            Exception observed = null;
+            second.ExitAction = () => observed = Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult());
 
             _manager.ExitAllAsync().GetAwaiter().GetResult();
 
-            Assert.That(first.IsEnter, Is.True);
-            Assert.That(first.Exits, Is.Zero);
-            Assert.That(first.Enters, Is.EqualTo(2));
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
+            Assert.That(first.IsEnter, Is.False);
+            Assert.That(first.Exits, Is.EqualTo(1));
+            Assert.That(first.Enters, Is.EqualTo(1));
             Assert.That(first.Adds, Is.EqualTo(1));
         }
 
         [Test]
-        public void ExitAll_ContinuesOtherExitsAndPreservesASingleFailure()
+        public void ExitAll_StopsAtTheFirstExitFailureAndCanRetry()
         {
             var first = Enter<First>();
             var second = Enter<Second>();
@@ -624,13 +1002,36 @@ namespace EasyFramework.Tests
             second.ExitAction = () => throw failure;
 
             Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.SameAs(failure));
-            Assert.That(_manager.EnterList, Is.Empty);
-            Assert.That(first.Exits, Is.EqualTo(1));
+            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { first }));
+            Assert.That(first.Exits, Is.Zero);
             Assert.That(second.Exits, Is.EqualTo(1));
+
+            _manager.ExitAllAsync().GetAwaiter().GetResult();
+            Assert.That(first.Exits, Is.EqualTo(1));
+            Assert.That(_manager.EnterList, Is.Empty);
         }
 
         [Test]
-        public void ExitAll_AggregatesMultipleFailuresAfterTryingEveryCapturedEntry()
+        public void ExitAll_StopsWhenAnExitEventThrows()
+        {
+            var first = Enter<First>();
+            var second = Enter<Second>();
+            var failure = new InvalidOperationException("exit event failed");
+            Action exited = () => throw failure;
+            second.OnExitEvent += exited;
+            _removeEventHandlers.Add(() => second.OnExitEvent -= exited);
+
+            Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { first }));
+            Assert.That(first.Exits, Is.Zero);
+            Assert.That(second.Exits, Is.EqualTo(1));
+            _manager.ExitAllAsync().GetAwaiter().GetResult();
+            Assert.That(first.Exits, Is.EqualTo(1));
+            Assert.That(_manager.EnterList, Is.Empty);
+        }
+
+        [Test]
+        public void ExitAll_ReportsEachFailureWhenRetried()
         {
             var first = Enter<First>();
             var second = Enter<Second>();
@@ -641,14 +1042,15 @@ namespace EasyFramework.Tests
 
             var observed = Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult());
 
-            Assert.That(observed, Is.TypeOf<AggregateException>());
-            Assert.That(((AggregateException)observed).InnerExceptions,
-                Is.EquivalentTo(new Exception[] { firstFailure, secondFailure }));
+            Assert.That(observed, Is.SameAs(secondFailure));
+            Assert.That(first.Exits, Is.Zero);
+            Assert.That(_manager.EnterList, Is.EqualTo(new IController[] { first }));
+            Assert.That(Capture(() => _manager.ExitAllAsync().GetAwaiter().GetResult()), Is.SameAs(firstFailure));
             Assert.That(_manager.EnterList, Is.Empty);
         }
 
         [Test]
-        public void FrameSnapshot_SkipsComponentsAndLateUpdateAfterTheInstanceRefreshesItsEntry()
+        public void FrameSnapshot_RefreshSkipsLateUpdateUntilTheNextFrame()
         {
             var controller = Enter<First>();
             var tick = (IFrameworkTick)_manager;
@@ -662,17 +1064,48 @@ namespace EasyFramework.Tests
             tick.OnLateUpdate();
 
             Assert.That(controller.Updates, Is.EqualTo(1));
-            Assert.That(controller.Component.Updates, Is.Zero);
+            Assert.That(controller.Component.Updates, Is.EqualTo(1));
             Assert.That(controller.Lates, Is.Zero);
             tick.OnUpdate();
             tick.OnLateUpdate();
             Assert.That(controller.Updates, Is.EqualTo(2));
-            Assert.That(controller.Component.Updates, Is.EqualTo(1));
+            Assert.That(controller.Component.Updates, Is.EqualTo(2));
             Assert.That(controller.Lates, Is.EqualTo(1));
         }
 
         [Test]
-        public void FrameSnapshot_RefreshWithAnActivationFailureStopsTheOldComponentCallbacks()
+        public void ControllerBase_UpdatesOnlyTheActiveControllerByDefault()
+        {
+            var first = Enter<First>();
+            var second = Enter<Second>();
+            var tick = (IFrameworkTick)_manager;
+
+            tick.OnUpdate();
+            tick.OnLateUpdate();
+            Assert.That(first.Updates, Is.Zero);
+            Assert.That(first.Lates, Is.Zero);
+            Assert.That(first.Component.Updates, Is.Zero);
+            Assert.That(second.Updates, Is.EqualTo(1));
+            Assert.That(second.Lates, Is.EqualTo(1));
+            Assert.That(second.Component.Updates, Is.EqualTo(1));
+
+            first.UpdateWhenInactive = true;
+            tick.OnUpdate();
+            tick.OnLateUpdate();
+            Assert.That(first.Updates, Is.EqualTo(1));
+            Assert.That(first.Lates, Is.EqualTo(1));
+            Assert.That(first.Component.Updates, Is.EqualTo(1));
+
+            second.ExitAsync().GetAwaiter().GetResult();
+            tick.OnUpdate();
+            tick.OnLateUpdate();
+            Assert.That(first.Updates, Is.EqualTo(2));
+            Assert.That(first.Lates, Is.EqualTo(2));
+            Assert.That(first.Component.Updates, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FrameSnapshot_RefreshWithAnActivationFailureSkipsLateUpdate()
         {
             var controller = Enter<First>();
             var failure = new InvalidOperationException("activation failed");
@@ -691,21 +1124,26 @@ namespace EasyFramework.Tests
 
             Assert.That(observed, Is.SameAs(failure));
             Assert.That(_manager.TopController, Is.SameAs(controller));
-            Assert.That(controller.Component.Updates, Is.Zero,
-                "A refresh that fails after committing must still invalidate old component frame work.");
+            Assert.That(controller.Component.Updates, Is.EqualTo(1));
             Assert.That(controller.Lates, Is.Zero);
         }
 
         [Test]
-        public void Destroy_ExitsAndDestroysTheManagedInstanceBeforeAReplacementIsCreated()
+        public void Destroy_RemovesAndDestroysWithoutCallingExit()
         {
             var controller = Enter<First>();
+            int exitEvents = 0;
+            Action exited = () => exitEvents++;
+            controller.OnExitEvent += exited;
+            _removeEventHandlers.Add(() => controller.OnExitEvent -= exited);
 
-            _manager.DestroyAsync<First>().GetAwaiter().GetResult();
+            _manager.Destroy<First>();
 
             Assert.That(controller.IsEnter, Is.False);
-            Assert.That(controller.Removes, Is.EqualTo(1));
-            Assert.That(controller.Exits, Is.EqualTo(1));
+            Assert.That(controller.Removes, Is.Zero);
+            Assert.That(controller.Exits, Is.Zero);
+            Assert.That(controller.Component.Exits, Is.Zero);
+            Assert.That(exitEvents, Is.Zero);
             Assert.That(controller.Destroys, Is.EqualTo(1));
             Assert.That(controller.Component.Destroys, Is.EqualTo(1));
             Assert.That(_manager.GetController<First>(), Is.Null);
@@ -715,43 +1153,62 @@ namespace EasyFramework.Tests
         }
 
         [Test]
-        public void ActivationCallback_SwitchingAwayAndBackDoesNotDuplicateTheNewTopNotification()
+        public void DestroyActive_ActivatesThePreviousControllerWithoutExitCallbacks()
         {
             var first = Enter<First>();
-            first.ActiveAction = active =>
-            {
-                if (active) return;
-                first.ActiveAction = null;
-                var temporary = Enter<CreationController>();
-                _manager.ExitAsync(temporary).GetAwaiter().GetResult();
-            };
-
             var second = Enter<Second>();
 
-            Assert.That(second.Activations, Is.EqualTo(new[] { false, true }));
-            Assert.That(second.Component.Activations, Is.EqualTo(new[] { false, true }));
-            Assert.That(first.Component.Activations, Is.EqualTo(new[] { true, false }));
-            Assert.That(_manager.TopController, Is.SameAs(second));
+            _manager.Destroy(second);
+
+            Assert.That(_manager.TopController, Is.SameAs(first));
+            Assert.That(first.IsActive, Is.True);
+            Assert.That(second.IsEnter, Is.False);
+            Assert.That(second.Exits, Is.Zero);
+            Assert.That(second.Component.Exits, Is.Zero);
+            Assert.That(second.Destroys, Is.EqualTo(1));
+            Assert.That(first.Activations, Is.EqualTo(new[] { true, false, true }));
         }
 
         [Test]
-        public void ActivationCallback_FailedPreparationDoesNotDropTheInactiveComponentNotification()
+        public void ActivationCallback_RejectsAnotherControllerOperation()
         {
             var first = Enter<First>();
-            var failure = new InvalidOperationException("preparation failed");
             Exception observed = null;
             first.ActiveAction = active =>
             {
                 if (active) return;
                 first.ActiveAction = null;
-                first.PreAction = () => throw failure;
-                observed = Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult());
-                first.PreAction = null;
+                observed = Capture(() => _manager.EnterAsync<CreationController>().GetAwaiter().GetResult());
             };
 
             var second = Enter<Second>();
 
-            Assert.That(observed, Is.SameAs(failure));
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
+            var created = _manager.GetController<CreationController>();
+            Assert.That(created, Is.Not.Null);
+            Track(created);
+            Assert.That(created.IsEnter, Is.False);
+            Assert.That(second.Activations, Is.EqualTo(new[] { true }));
+            Assert.That(second.Component.Activations, Is.EqualTo(new[] { true }));
+            Assert.That(first.Component.Activations, Is.EqualTo(new[] { true, false }));
+            Assert.That(_manager.TopController, Is.SameAs(second));
+        }
+
+        [Test]
+        public void ActivationCallback_RejectsReentryWithoutDroppingComponentNotification()
+        {
+            var first = Enter<First>();
+            Exception observed = null;
+            first.ActiveAction = active =>
+            {
+                if (active) return;
+                first.ActiveAction = null;
+                observed = Capture(() => _manager.EnterAsync<First>().GetAwaiter().GetResult());
+            };
+
+            var second = Enter<Second>();
+
+            Assert.That(observed, Is.TypeOf<InvalidOperationException>());
             Assert.That(first.Component.Activations, Is.EqualTo(new[] { true, false }));
             Assert.That(_manager.HasActive(second), Is.True);
             Assert.That(first.IsEnter, Is.True);
@@ -811,11 +1268,13 @@ namespace EasyFramework.Tests
             public readonly List<string> Events = new();
             public readonly List<bool> Activations = new();
             public readonly ProbeComponent Component = new();
-            public Action PreAction, EnterAction, AfterAction, ExitAction, UpdateAction;
+            public Action EnterAction, AfterAction, ExitAction, UpdateAction;
             public Action<bool> ActiveAction;
-            public TaskCompletionSource<bool> PreGate, EnterGate, ExitGate;
-            public int Creates, Pres, Adds, Enters, Afters, Removes, Exits, Updates, Lates, Destroys;
+            public TaskCompletionSource<bool> EnterGate, ExitGate;
+            public int Creates, Adds, Enters, Afters, Removes, Exits, Updates, Lates, Destroys;
             public bool OwnerRegisteredAtCreate, EnteredAtEnter, ActiveAtEnter;
+            public bool UpdateWhenInactive;
+            protected override bool UpdateEnabled => UpdateWhenInactive ? IsEnter : base.UpdateEnabled;
 
             protected override void OnCreate()
             {
@@ -823,36 +1282,25 @@ namespace EasyFramework.Tests
                 OwnerRegisteredAtCreate = ReferenceEquals(Component.Controller, this);
                 Events.Add("controller.create");
             }
-            protected override async ETask OnPreEnterAsync()
-            {
-                Pres++;
-                Events.Add("controller.pre");
-                PreAction?.Invoke();
-                if (PreGate != null) await PreGate.Task;
-            }
             protected override void OnAddListeners() { Adds++; Events.Add("controller.add"); }
-            protected override void OnEnter()
+            protected override async ETask OnEnterAsync()
             {
                 Enters++;
                 EnteredAtEnter = IsEnter;
                 ActiveAtEnter = IsActive;
                 Events.Add("controller.enter");
                 EnterAction?.Invoke();
-            }
-            protected override async ETask OnEnterAsync()
-            {
-                Events.Add("controller.enterAsync");
                 if (EnterGate != null) await EnterGate.Task;
             }
-            protected override void OnAfterEnter()
+            protected override ETask OnAfterEnterAsync()
             {
                 Afters++;
                 Events.Add("controller.after");
                 AfterAction?.Invoke();
+                return ETask.CompletedTask;
             }
             protected override void OnRemoveListeners() { Removes++; Events.Add("controller.remove"); }
-            protected override void OnExit() { Exits++; Events.Add("controller.exit"); ExitAction?.Invoke(); }
-            protected override async ETask OnExitAsync() { if (ExitGate != null) await ExitGate.Task; }
+            protected override async ETask OnExitAsync() { Exits++; Events.Add("controller.exit"); ExitAction?.Invoke(); if (ExitGate != null) await ExitGate.Task; }
             protected override void OnSetActive(bool active) { Activations.Add(active); ActiveAction?.Invoke(active); }
             protected override void OnUpdate() { Updates++; UpdateAction?.Invoke(); }
             protected override void OnLateUpdate() { Lates++; }
@@ -860,18 +1308,31 @@ namespace EasyFramework.Tests
 
             void IProbe.Reset()
             {
-                PreAction = EnterAction = AfterAction = ExitAction = UpdateAction = null;
+                EnterAction = AfterAction = ExitAction = UpdateAction = null;
                 ActiveAction = null;
-                PreGate?.TrySetResult(true);
                 EnterGate?.TrySetResult(true);
                 ExitGate?.TrySetResult(true);
-                PreGate = EnterGate = ExitGate = null;
+                Component.AfterGate?.TrySetResult(true);
+                Component.ExitGate?.TrySetResult(true);
+                EnterGate = ExitGate = null;
+                Component.AfterGate = null;
+                Component.ExitGate = null;
                 if (this is ParameterController parameters) parameters.ParametersAction = null;
             }
         }
 
         public sealed class First : ProbeController<First> { }
         public sealed class Second : ProbeController<Second> { }
+
+        public sealed class ExplicitParameterController : Controller<ExplicitParameterController>, ITParams<int>
+        {
+            private int _value;
+            ref readonly int ITParams<int>.T1 => ref _value;
+            public int ValueAtEnter;
+            void ITParams<int>.SetParams(in int value) => _value = value;
+            void ITParams.SetParams(object[] values) => throw new NotSupportedException();
+            protected override ETask OnEnterAsync() { ValueAtEnter = _value; return ETask.CompletedTask; }
+        }
 
         public sealed class ParameterController : ProbeController<ParameterController>, ITParams<int>
         {
@@ -882,7 +1343,7 @@ namespace EasyFramework.Tests
             public void SetParams(in int value) { ParameterSets++; _value = value; ParametersAction?.Invoke(); }
             public void SetParamsDefault() { Defaults++; _value = -1; }
             public void SetParams(object[] values) => throw new NotSupportedException();
-            protected override void OnEnter() { base.OnEnter(); ValueAtEnter = _value; }
+            protected override ETask OnEnterAsync() { ValueAtEnter = _value; return base.OnEnterAsync(); }
         }
 
         public sealed class TwoParameters : ProbeController<TwoParameters>, ITParams<int, string>
@@ -894,7 +1355,7 @@ namespace EasyFramework.Tests
             public string ValuesAtEnter;
             public void SetParams(in int number, in string text) { _number = number; _text = text; }
             public void SetParams(object[] values) => throw new NotSupportedException();
-            protected override void OnEnter() { base.OnEnter(); ValuesAtEnter = _number + ":" + _text; }
+            protected override ETask OnEnterAsync() { ValuesAtEnter = _number + ":" + _text; return base.OnEnterAsync(); }
         }
 
         public sealed class ThreeParameters : ProbeController<ThreeParameters>, ITParams<int, string, bool>
@@ -909,16 +1370,18 @@ namespace EasyFramework.Tests
             public void SetParams(in int number, in string text, in bool enabled)
             { _number = number; _text = text; _enabled = enabled; }
             public void SetParams(object[] values) => throw new NotSupportedException();
-            protected override void OnEnter() { base.OnEnter(); ValuesAtEnter = _number + ":" + _text + ":" + _enabled; }
+            protected override ETask OnEnterAsync() { ValuesAtEnter = _number + ":" + _text + ":" + _enabled; return base.OnEnterAsync(); }
         }
 
         public sealed class CreationController : ProbeController<CreationController>
         {
             public static int Creations;
             public static bool FailCreate;
+            public static Action CreateAction;
             protected override void OnCreate()
             {
                 Creations++;
+                CreateAction?.Invoke();
                 if (FailCreate) throw new InvalidOperationException("creation failed");
                 base.OnCreate();
             }
@@ -928,6 +1391,7 @@ namespace EasyFramework.Tests
         {
             public readonly List<bool> Activations = new();
             public int Creates, Adds, Enters, Removes, Exits, Updates, Destroys;
+            public TaskCompletionSource<bool> AfterGate, ExitGate;
             private List<string> Events
             {
                 get
@@ -941,12 +1405,11 @@ namespace EasyFramework.Tests
                 }
             }
             protected override void OnCreate() { Creates++; Events.Add("component.create"); }
-            protected override void OnPreEnter() { Events.Add("component.pre"); }
             protected override void OnAddListeners() { Adds++; Events.Add("component.add"); }
-            protected override void OnEnter() { Enters++; Events.Add("component.enter"); }
-            protected override void OnAfterEnter() { Events.Add("component.after"); }
+            protected override ETask OnEnterAsync() { Enters++; Events.Add("component.enter"); return ETask.CompletedTask; }
+            protected override async ETask OnAfterEnterAsync() { Events.Add("component.after"); if (AfterGate != null) await AfterGate.Task; }
             protected override void OnRemoveListeners() { Removes++; Events.Add("component.remove"); }
-            protected override void OnExit() { Exits++; Events.Add("component.exit"); }
+            protected override async ETask OnExitAsync() { Exits++; Events.Add("component.exit"); if (ExitGate != null) await ExitGate.Task; }
             protected override void OnUpdate() { Updates++; }
             protected override void OnSetActive(bool active) { Activations.Add(active); }
             protected override void OnDestroy() { Destroys++; Events.Add("component.destroy"); }
