@@ -19,7 +19,7 @@ namespace EasyFramework.Tests
             Assert.That(Application.isPlaying, Is.False);
             var fields = new[]
             {
-                typeof(Singleton<ControllerManager>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
+                typeof(Singleton<SceneManager>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
                 typeof(Singleton<SceneLoader>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
                 typeof(Singleton<SpriteLoader>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
             };
@@ -50,27 +50,27 @@ namespace EasyFramework.Tests
 
                 Assert.That(window.DrewLayout, Is.True, "The RuntimeWindow must be drawn during layout.");
                 Assert.That(window.Failure, Is.Null,
-                    $"Drawing the Debug tab must not throw; created hosts: {createdHosts.Count}, ControllerManager: {ControllerManager.HasInstance()}.");
+                    $"Drawing the Debug tab must not throw; created hosts: {createdHosts.Count}, SceneManager: {SceneManager.HasInstance()}.");
                 Assert.That(createdHosts, Is.Empty, "Drawing the panel must not create a scene host.");
-                Assert.That(ControllerManager.HasInstance(), Is.False);
+                Assert.That(SceneManager.HasInstance(), Is.False);
                 Assert.That(SceneLoader.HasInstance(), Is.False);
                 Assert.That(SpriteLoader.HasInstance(), Is.False);
                 Assert.That(window.DrewRepaint, Is.True, "The RuntimeWindow must also complete a repaint.");
 
-                var manager = new ControllerManager();
-                var controllers = (List<IController>)typeof(ControllerManager)
+                var manager = new SceneManager();
+                var scenes = (List<IScene>)typeof(SceneManager)
                     .GetField("_enterList", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(manager);
-                var controller = new DebugPanelTestController();
-                controllers.Add(controller);
+                var scene = new DebugPanelTestScene();
+                scenes.Add(scene);
                 fields[0].SetValue(null, manager);
-                for (int i = 0; i < 30 && controller.ActiveReads == 0 && window.Failure == null; i++)
+                for (int i = 0; i < 30 && scene.ActiveReads == 0 && window.Failure == null; i++)
                 {
                     window.Repaint();
                     yield return null;
                 }
 
-                Assert.That(window.Failure, Is.Null, "Drawing an existing controller must not throw.");
-                Assert.That(controller.ActiveReads, Is.GreaterThan(0), "The existing controller must be displayed.");
+                Assert.That(window.Failure, Is.Null, "Drawing an existing scene must not throw.");
+                Assert.That(scene.ActiveReads, Is.GreaterThan(0), "The existing scene must be displayed.");
                 Assert.That(fields[0].GetValue(null), Is.SameAs(manager));
                 Assert.That(SceneLoader.HasInstance(), Is.False);
                 Assert.That(SpriteLoader.HasInstance(), Is.False);
@@ -87,7 +87,7 @@ namespace EasyFramework.Tests
         }
     }
 
-    internal class DebugPanelTestController : IController
+    internal class DebugPanelTestScene : IScene
     {
         public int ActiveReads { get; private set; }
         public bool IsEnter => true;

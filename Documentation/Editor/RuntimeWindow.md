@@ -4,7 +4,7 @@
 
 ## Debug
 
-显示 ETask 线程信息、对象池计数，以及已创建的 ControllerManager、SceneLoader 和 SpriteLoader 状态。绘制页面不会创建这些模块，也不会创建 FBehaviour 场景宿主。进入 Play Mode 并由业务初始化模块后，页面显示实时数据。
+显示 ETask 线程信息、对象池计数，以及已创建的 SceneManager、SceneLoader 和 SpriteLoader 状态。绘制页面不会创建这些模块，也不会创建 FBehaviour 场景宿主。进入 Play Mode 并由业务初始化模块后，页面显示实时数据。
 
 ## AssetBundle
 

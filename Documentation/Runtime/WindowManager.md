@@ -36,9 +36,9 @@ UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当�
 
 底层 `IWindow.PreLoadAsync(UILayerBehaviour)` 负责提前创建和初始化窗口对象：执行窗口与组件的 `OnWindowLoaded`，不执行 `OnAddListeners`、`OnOpen` 和 `OnRefresh`。首次加载后对象处于隐藏状态，之后调用 `IWindow.Open` 会复用该对象并执行打开流程。对已加载窗口再次预加载不会重新创建对象，也不会改变其打开或显示状态。
 
-业务仍通过 `F.WindowManager.OpenAsync` 打开窗口；管理器先设置打开参数、登记窗口层，再调用 `IWindow.PreLoadAsync`，完成后调用 `IWindow.Open`。管理器没有单独的预加载入口。如果自行创建并管理 `IWindow`，可以在调用 `Create` 后直接预加载，但该实例不会自动注册到管理器，也不会被 `F.WindowManager.Open<T>()` 复用；调用方需要自行完成打开、关闭和销毁。
+业务仍通过 `F.WindowManager.OpenAsync` 打开窗口；管理器先登记窗口层并调用 `IWindow.PreLoadAsync`，加载成功后才设置打开参数，随即调用 `IWindow.Open`。管理器没有单独的预加载入口。如果自行创建并管理 `IWindow`，可以在调用 `Create` 后直接预加载，但该实例不会自动注册到管理器，也不会被 `F.WindowManager.Open<T>()` 复用；调用方需要自行完成打开、关闭和销毁。
 
-预加载接口不设置 `ITParams` 参数。自行先预加载再设置参数时，`OnWindowLoaded` 不能依赖之后才设置的参数。预加载完成前应等待操作结束再打开或销毁；加载中的重叠操作会被拒绝。通过管理器异步打开时，加载失败会记录异常、清理实例并返回 null，可再次尝试。
+预加载接口不设置 `ITParams` 参数，异步打开时的 `OnWindowLoaded` 不能依赖本次打开参数；同步打开在调用 `IWindow.Open` 前设置参数，首次加载发生在该调用内部，因此同步 `OnWindowLoaded` 可以看到本次参数。预加载完成前应等待操作结束再打开或销毁；加载中的重叠操作会被拒绝，且不会修改参数。通过管理器异步打开时，加载失败会记录异常、清理实例并返回 null，可再次尝试。
 
 如果 prefab 根对象默认激活，Unity 实例化时仍可能执行原生 `Awake` / `OnEnable`。框架会在 `OnWindowLoaded` 前隐藏预加载对象，并在打开时重新激活。
 
@@ -55,10 +55,12 @@ UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当�
 | `OpenAsync<T, T1..T3>(...)` | 按窗口配置层异步带参打开窗口 |
 | `OpenAsync(Type, object[])` | 按窗口配置层异步按运行时类型打开窗口 |
 
-泛型窗口需要满足 `class, IWindow, new()`。优先使用泛型 API，这样窗口类型和参数约束可以在编译期检查。
+泛型窗口需要满足 `class, IWindow, new()`。优先使用泛型 API，这样窗口类型和参数约束可以在编译期检查。`Open` 和 `OpenAsync` 的泛型参数按值传递；原调用处如果显式使用 `in`，应移除该标记并重新编译。
 `IWindowManager` 不接受单次打开的层参数；新代码应让窗口通过 `WindowConfigAttribute` 声明层级。
 
-窗口入口在 Unity 主线程调用。窗口对象在首次预加载或打开时创建，`IWindow.Create()` 是管理器创建窗口实例时的入口。`IWindow.PreLoadAsync(UILayerBehaviour)` 只负责加载和初始化，`IWindow.Open(UILayerBehaviour)` 负责打开；管理器的 `OpenAsync` 会依次执行这两步。异步加载由 IsLoading 标记保护，加载结束或抛错都会在 finally 中复位；加载中直接调用 IWindow.Open / PreLoadAsync 会抛出 InvalidOperationException，已加载对象仍可复用。管理器在修改层登记前检查 IsLoading，重叠请求记录错误并返回 null，保留首个请求及其登记；打开过程抛错则清理对应实例并返回 null。资源对象为 null 也视为加载或打开失败，后续请求可以重新创建。参数仍在管理器打开入口写入，拒绝的重叠打开请求也可能改变参数，因此同类型操作应顺序 await。
+窗口入口在 Unity 主线程调用。窗口对象在首次预加载或打开时创建，`IWindow.Create()` 是管理器创建窗口实例时的入口。`IWindow.PreLoadAsync(UILayerBehaviour)` 只负责加载和初始化，`IWindow.Open(UILayerBehaviour)` 负责打开；管理器的 `OpenAsync` 会依次执行这两步。异步加载由 IsLoading 标记保护，加载结束或抛错都会在 finally 中复位；加载中直接调用 IWindow.Open / PreLoadAsync 会抛出 InvalidOperationException，已加载对象仍可复用。管理器在修改层登记前检查 IsLoading，重叠请求记录错误并返回 null，保留首个请求及其登记。参数 setter 或打开过程抛错会记录异常、清理对应实例并返回 null；资源对象为 null 也视为加载或打开失败，后续请求可以重新创建。
+
+强类型和非泛型参数均通过 [`TParamsObject`](TParams.md) 保存至实际打开时，完成、失败或拒绝后归还参数对象。结构体参数保存调用时的值，引用类型保存对象引用。运行时类型重载保留调用方传入的 `object[]` 引用，异步加载期间对数组内容的修改会在打开时体现；`null` 仍传给 `ITParams.SetParams(object[])`，无参泛型重载则在打开前调用 `SetParamsDefault`。`Open` 和 `OpenAsync` 在管理器内部统一记录窗口类型与层级日志，每次调用记录一次。
 
 Window 的 Alive 初始为 true，Close 后仍为 true，Destroy 入口将其置为 false；Create 不会重新激活已销毁的实例。IWindow.Open / PreLoadAsync 在入口检查 Alive，为 false 时抛出包含窗口类型的 InvalidOperationException。通过管理器调用时，由管理器捕获并记录异常、返回 null；直接调用 IWindow 时由调用方处理异常。该入口检查不等于异步创建期间的取消或迟到对象回收。
 

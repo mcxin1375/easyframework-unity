@@ -1,6 +1,6 @@
 # F 总览
 
-`F` 是 EasyFramework 的全局入口。业务通过 `F.xxx` 访问运行时模块；Controller 的实例和进入退出时机由 `F.ControllerManager` 统一管理，业务可直接通过 X.Instance.EnterAsync(...) 跳转。
+`F` 是 EasyFramework 的全局入口。业务通过 `F.xxx` 访问运行时模块；业务 Scene 的实例和进入退出由 `F.SceneManager` 管理，Unity 场景加载由 `F.SceneLoader` 负责。
 
 ```csharp
 using EasyFramework;
@@ -10,11 +10,11 @@ public static class GameBootstrap
     public static async ETask StartAsync()
     {
         await F.InitializeAsync();
-        await GameController.Instance.EnterAsync();
+        await F.SceneManager.EnterAsync<GameScene>();
     }
 }
 
-public sealed class GameController : Controller<GameController>
+public sealed class GameScene : Scene<GameScene>
 {
     protected override ETask OnEnterAsync() { FDebug.Log("Game entered"); return ETask.CompletedTask; }
 }
@@ -38,7 +38,7 @@ public sealed class GameController : Controller<GameController>
 | --- | --- | --- |
 | `F.Settings` | 参数与运行路径 | [Settings](EasyFrameworkSettings.md) |
 | `F.Behaviour` | Unity 生命周期宿主 | [Behaviour](FBehaviour.md) |
-| `F.ControllerManager` | Controller 实例、进入退出、栈与帧分发 | [ControllerManager](ControllerManager.md) |
+| `F.SceneManager` | Scene 实例、进入退出、栈与帧分发 | [SceneManager](SceneManager.md) |
 | `F.Event` | 同步派发与异步逐个等待事件 | [Event](Event.md) / [异步事件](AsyncEvent.md) |
 | `F.ResLoader` | 资源加载与持有关系 | [ResLoader](ResLoader.md) |
 | `F.DLCManager` | 版本与文件下载 | [DLCManager](DLCManager.md) |

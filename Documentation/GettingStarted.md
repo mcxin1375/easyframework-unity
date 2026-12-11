@@ -1,6 +1,6 @@
 # 快速开始
 
-从 UPM 安装开始，完成初始化、资源、窗口、Controller 与发布。示例与当前源码接口对应；资源和 Player 流程需要在你的 Unity 工程中配置并验证。
+从 UPM 安装开始，完成初始化、资源、窗口、Scene 与发布。示例与当前源码接口对应；资源和 Player 流程需要在你的 Unity 工程中配置并验证。
 
 最低支持版本为 Unity 2022.3.61f1。
 
@@ -14,7 +14,7 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.8`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.9`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
@@ -70,17 +70,17 @@ public sealed class Bootstrap : MonoBehaviour
     {
         await F.InitializeAsync();
         if (this == null) return;
-        await GameController.Instance.EnterAsync();
+        await F.SceneManager.EnterAsync<GameScene>();
     }
 }
 
-public sealed class GameController : Controller<GameController>
+public sealed class GameScene : Scene<GameScene>
 {
     protected override ETask OnEnterAsync() { Debug.Log("Game entered"); return ETask.CompletedTask; }
 }
 ```
 
-框架不会自动调用 F.InitializeAsync()；先等待初始化，再使用资源、窗口和 DLC。业务通过 GameController.Instance.EnterAsync(...) 进入，通过 Instance.ExitAsync() 退出；扩展方法将调用转发给 ControllerManager。退出后保留实例缓存，后续进入复用；不提供公开 Destroy。OnAddListeners / OnRemoveListeners 及监听去重在 Controller 内部实现。进入和退出生命周期异常的处理方式见 [Controller 文档](Runtime/ControllerManager.md)。
+框架不会自动调用 F.InitializeAsync()；先等待初始化，再使用资源、窗口和 DLC。业务通过 `F.SceneManager.EnterAsync<GameScene>()` 进入，通过 `F.SceneManager.ExitAsync<GameScene>()` 退出。退出后保留实例缓存，后续进入复用；不提供公开 Destroy。监听管理及生命周期并发规则见 [Scene 文档](Runtime/SceneManager.md)。
 
 资源加载和清理的最小调用见 [Runtime/ResourceExample.cs](../Samples~/Runtime/ResourceExample.cs)：`RunAsync(string resourceName = "Cube", Transform parent = null)` 先等待初始化，通过局部 `IResRequest` 创建实例，并在 `finally` 中销毁实例、令请求不再存活，再以同一个请求调用 `Unload`。该模板展示一次完整使用范围；跨帧持有时，业务自行保存请求和实例，退出后释放，并在异步完成后检查自身生命周期。
 
@@ -131,6 +131,6 @@ StreamingAssets 复制由 DLCBuilder 负责；只运行 PlayerBuilder 不会生�
 
 DLC 独立分包下载暂不可用。使用 HybridCLR 时，需要安装并配置 HybridCLR 9.x；Player 侧可从 DLC 读取配置和程序集，完整流程仍需在目标平台验证。
 
-ECS 是可选功能；项目可直接创建、驱动和销毁 `FWorld`，见 [ECS 文档](Runtime/WorldManager.md)。Controller 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Controller 文档](Runtime/ControllerManager.md)。
+ECS 是可选功能；项目可直接创建、驱动和销毁 `FWorld`，见 [ECS 文档](Runtime/WorldManager.md)。Scene 支持管理器帧分发和 `ExitAllAsync()`；入口与异常处理见 [Scene 文档](Runtime/SceneManager.md)。
 
 文档核对不能替代目标 Unity 场景运行和平台构建。包内 Profiler 的唯一 Manager 入口、启动配置、模块开关、缓存点击遮罩及计数器边界见 [Profiler](Runtime/Profiler.md)；自动启动遵循已保存的 autoInitialize 设置。

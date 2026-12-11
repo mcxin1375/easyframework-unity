@@ -18,7 +18,7 @@ public sealed class LoginFlowState : FlowState
 
     protected override async ETask OnEnterAsync(CancellationToken token)
     {
-        await LoginController.Instance.EnterAsync();
+        await F.SceneManager.EnterAsync<LoginScene>();
         token.ThrowIfCancellationRequested();
         F.WindowManager.Close<LoadingWindow>();
     }
@@ -26,7 +26,7 @@ public sealed class LoginFlowState : FlowState
     protected override ETask OnExitAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return LoginController.Instance.ExitAsync();
+        return F.SceneManager.ExitAsync<LoginScene>();
     }
 }
 
@@ -36,7 +36,7 @@ await flow.EnterAsync<LoginFlowState>();
 flow.Destroy();
 ```
 
-示例中的 `LoginController` 和 `LoadingWindow` 由业务定义。使用依赖框架初始化的模块之前，先等待 `F.InitializeAsync()`。`NextFrame` 为 UI 提供渲染机会，但不保证屏幕实际显示结果。
+示例中的 `LoginScene` 和 `LoadingWindow` 由业务定义。使用依赖框架初始化的模块之前，先等待 `F.InitializeAsync()`。`NextFrame` 为 UI 提供渲染机会，但不保证屏幕实际显示结果。
 
 ## 接口与参数
 

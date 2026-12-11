@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace EasyFramework
 {
-    public class ControllerResLoader : ControllerComponent, IControllerLoading
+    public class SceneResLoader : SceneComponent, ISceneLoading
     {
         public bool IsLoading => GetIsLoading();
         public bool IsUnloading => GetIsUnloading();
@@ -21,7 +21,7 @@ namespace EasyFramework
         public readonly List<string> SceneList = new();
         public readonly List<string> ResList = new();
 
-        void IControllerLoading.OnStartLoading()
+        void ISceneLoading.OnStartLoading()
         {
             
         }

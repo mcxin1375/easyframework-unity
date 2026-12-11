@@ -2,14 +2,14 @@ using System.Collections.Generic;
 
 namespace EasyFramework
 {
-    public class ControllerLoading : IObjectTask
+    public class SceneLoading : IObjectTask
     {
         public bool IsCompleted => !IsLoading;
         public bool IsLoading => GetIsLoading();
         public float Progress => GetProgress();
         public int Weight { get; private set; } = 100;
 
-        private readonly HashSet<IControllerLoading> _handlers = new();
+        private readonly HashSet<ISceneLoading> _handlers = new();
 
         public void Clear()
         {
@@ -23,7 +23,7 @@ namespace EasyFramework
             return this.WaitTaskCompleted();
         }
 
-        public void Add(IControllerLoading handler)
+        public void Add(ISceneLoading handler)
         {
             if (handler == null) return;
             _handlers.Add(handler);

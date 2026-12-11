@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityScene = UnityEngine.SceneManagement.Scene;
+using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace EasyFramework
 {
@@ -14,9 +16,9 @@ namespace EasyFramework
 
         public SceneLoader()
         {
-            SceneManager.sceneLoaded += OnSceneLoaded;
-            SceneManager.sceneUnloaded += OnSceneUnloaded;
-            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            UnitySceneManager.sceneLoaded += OnSceneLoaded;
+            UnitySceneManager.sceneUnloaded += OnSceneUnloaded;
+            UnitySceneManager.activeSceneChanged += OnActiveSceneChanged;
         }
 
         public void LoadScene(string sceneName, LoadSceneMode mode = LoadSceneMode.Single, bool activateOnLoad = true)
@@ -75,7 +77,7 @@ namespace EasyFramework
             if (_sceneDict.TryGetValue(sceneName, out var info)) return info.State == EResState.Unloading;
             return false;
         }
-        public Scene GetScene(string sceneName)
+        public UnityScene GetScene(string sceneName)
         {
             if (_sceneDict.TryGetValue(sceneName, out var info)) return info.Scene;
             return default;
@@ -92,7 +94,7 @@ namespace EasyFramework
             return info.FindSceneRootObj(name);
         }
 
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        private void OnSceneLoaded(UnityScene scene, LoadSceneMode mode)
         {
             var sceneName = scene.name;
 #if UNITY_EDITOR
@@ -107,7 +109,7 @@ namespace EasyFramework
             
             if (_sceneDict.TryGetValue(sceneName, out var info)) info.OnLoaded(scene, mode);
         }
-        private void OnSceneUnloaded(Scene scene)
+        private void OnSceneUnloaded(UnityScene scene)
         {
             var sceneName = scene.name;
 #if UNITY_EDITOR
@@ -116,7 +118,7 @@ namespace EasyFramework
             
             if (_sceneDict.TryGetValue(sceneName, out var info)) info.OnUnloaded(scene);
         }
-        private void OnActiveSceneChanged(Scene removeScene, Scene addScene)
+        private void OnActiveSceneChanged(UnityScene removeScene, UnityScene addScene)
         {
             var addSceneName = addScene.name;
             var removeSceneName = removeScene.name;

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityScene = UnityEngine.SceneManagement.Scene;
 
 namespace EasyFramework.Samples.Modules
 {
@@ -48,7 +49,7 @@ namespace EasyFramework.Samples.Modules
         public static bool IsLoaded(string sceneName) => F.SceneLoader.IsLoaded(sceneName);
         public static bool IsLoading(string sceneName) => F.SceneLoader.IsLoading(sceneName);
         public static bool IsUnloading(string sceneName) => F.SceneLoader.IsUnloading(sceneName);
-        public static Scene GetScene(string sceneName) => F.SceneLoader.GetScene(sceneName);
+        public static UnityScene GetScene(string sceneName) => F.SceneLoader.GetScene(sceneName);
         public static void SetActive(string sceneName) => F.SceneLoader.SetActive(sceneName);
         public static GameObject FindActiveSceneRoot(string rootName) => F.SceneLoader.FindActiveSceneRootObj(rootName);
     }

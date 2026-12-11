@@ -14,7 +14,7 @@ namespace EasyFramework
         public static EasyFrameworkSettings Settings => EasyFrameworkSettings.Instance;
         public static FBehaviour Behaviour => FBehaviour.Instance;
 
-        public static IControllerManager ControllerManager => EasyFramework.ControllerManager.Instance;
+        public static ISceneManager SceneManager => EasyFramework.SceneManager.Instance;
         
         public static Event Event => Event.Instance;
         public static IDLCManager DLCManager => EasyFramework.DLCManager.Instance;

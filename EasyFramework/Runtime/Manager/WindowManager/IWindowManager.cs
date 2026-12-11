@@ -17,15 +17,15 @@ namespace EasyFramework
         bool EventSystemEnabled { get; set; }
 
         T Open<T>() where T : class, IWindow, new();
-        T Open<T, TK1>(in TK1 tk1) where T : class, IWindow, ITParams<TK1>, new();
-        T Open<T, TK1, TK2>(in TK1 tk1, in TK2 tk2) where T : class, IWindow, ITParams<TK1, TK2>, new();
-        T Open<T, TK1, TK2, TK3>(in TK1 tk1, in TK2 tk2, in TK3 tk3) where T : class, IWindow, ITParams<TK1, TK2, TK3>, new();
+        T Open<T, T1>(T1 tk1) where T : class, IWindow, ITParams<T1>, new();
+        T Open<T, T1, T2>(T1 tk1, T2 tk2) where T : class, IWindow, ITParams<T1, T2>, new();
+        T Open<T, T1, T2, T3>(T1 tk1, T2 tk2, T3 tk3) where T : class, IWindow, ITParams<T1, T2, T3>, new();
         IWindow Open(Type type, object[] tParams = null);
         
         ETask<T> OpenAsync<T>() where T : class, IWindow, new();
-        ETask<T> OpenAsync<T, TK1>(in TK1 tk1) where T : class, IWindow, ITParams<TK1>, new();
-        ETask<T> OpenAsync<T, TK1, TK2>(in TK1 tk1, in TK2 tk2) where T : class, IWindow, ITParams<TK1, TK2>, new();
-        ETask<T> OpenAsync<T, TK1, TK2, TK3>(in TK1 tk1, in TK2 tk2, in TK3 tk3) where T : class, IWindow, ITParams<TK1, TK2, TK3>, new();
+        ETask<T> OpenAsync<T, T1>(T1 tk1) where T : class, IWindow, ITParams<T1>, new();
+        ETask<T> OpenAsync<T, T1, T2>(T1 tk1, T2 tk2) where T : class, IWindow, ITParams<T1, T2>, new();
+        ETask<T> OpenAsync<T, T1, T2, T3>(T1 tk1, T2 tk2, T3 tk3) where T : class, IWindow, ITParams<T1, T2, T3>, new();
         ETask<IWindow> OpenAsync(Type type, object[] tParams = null);
 
         void Close(IWindow window);

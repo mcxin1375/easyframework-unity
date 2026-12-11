@@ -120,7 +120,7 @@ namespace EasyFramework.Tests
             var opened = manager.OpenAsync<ParameterizedPreLoadWindow, int>(456).GetAwaiter().GetResult();
             _windows.Add(opened);
             Track(opened.WindowObject);
-            Assert.That(opened.ValueAtLoad, Is.EqualTo(456));
+            Assert.That(opened.ValueAtLoad, Is.Zero);
             Assert.That(opened.ValueAtOpen, Is.EqualTo(456));
             Assert.That(opened.Loads, Is.EqualTo(1));
         }

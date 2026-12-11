@@ -1,5 +1,27 @@
 # 更新日志
 
+## [1.0.9] - 2026-12-11
+
+### 新增
+
+- 新增业务 `Scene<T>`、`SceneComponent` 和 `F.SceneManager`，管理业务 Scene 的实例、进入退出、激活与帧分发；Unity 场景加载仍由 `F.SceneLoader` 负责。
+- 新增池化的 `TParamsObject`，支持临时保存强类型或非泛型参数，并在之后应用到 `ITParams` 目标。
+- Roslyn 窗口和参数代码生成器支持 `internal` 窗口类型及其程序集内部参数类型。
+
+### 变更
+
+- 业务 Scene 的进入和退出按实例顺序推进；尚未开始的同实例请求只保留最新请求，被覆盖的任务会取消。`ExitAllAsync` 快照已创建实例并等待本批退出请求。
+- 窗口底层异步入口调整为 `IWindow.PreLoadAsync`，只创建和初始化窗口；`F.WindowManager.OpenAsync` 在预加载完成后设置参数并打开窗口，重叠请求不会修改正在打开窗口的参数。
+- Excel 工具根据 `OutputDataType` 生成 `.json` 或 `.bytes`，默认数据文件名不带后缀；命令行和 Unity 导入器只覆盖本次生成的文件，保留其他文件与 `.meta`。
+- 更新业务 Scene、窗口、参数、示例及调试面板文档，UPM 包版本更新至 `1.0.9`。
+
+### 升级提示
+
+- `Controller<T>`、`IController`、`ControllerComponent`、`ControllerLoading`、`ControllerResLoader` 和 `F.ControllerManager` 已迁移为对应的 `Scene` 类型及 `F.SceneManager`，没有兼容层。将实例进入和退出改为 `F.SceneManager.EnterAsync<T>()`、`ExitAsync<T>()`，并检查生命周期、请求覆盖和异常处理语义，详见 [SceneManager](Documentation/Runtime/SceneManager.md)。
+- 同时使用 Unity 场景类型或场景管理器时，为 `UnityEngine.SceneManagement.Scene` 和 `UnityEngine.SceneManagement.SceneManager` 使用完整类型名或别名。
+- 自定义 `IWindow` 实现及直接调用者需将底层 `OpenAsync` 迁移至 `PreLoadAsync`；预加载完成后如需打开，另行调用 `Open`。异步打开时 `OnWindowLoaded` 不应依赖本次打开参数。`IWindowManager` 泛型打开参数改为按值传递，调用处显式使用的 `in` 需移除。
+- 更新框架后重新运行 `Install Tools~` 更新 Excel 程序，配置中的 `OutputDataFileName` 建议去除后缀。检查并迁移不再使用的旧生成代码和数据文件，避免重复定义或同名资源冲突。
+
 ## [1.0.8] - 2026-12-08
 
 ### 新增

@@ -26,11 +26,11 @@ namespace EasyFramework.Editor
             //     }
             // }
 
-            EditorGUILayout.HelpBox("ControllerManager", MessageType.Info);
-            if (ControllerManager.HasInstance())
+            EditorGUILayout.HelpBox("SceneManager", MessageType.Info);
+            if (SceneManager.HasInstance())
             {
-                foreach (var controller in ControllerManager.Instance.EnterList)
-                    EditorGUILayout.LabelField($"{controller.GetType().Name}", $"IsActive: {controller.IsActive}");
+                foreach (var scene in SceneManager.Instance.EnterList)
+                    EditorGUILayout.LabelField($"{scene.GetType().Name}", $"IsActive: {scene.IsActive}");
             }
 
             EditorGUILayout.HelpBox("SceneLoader", MessageType.Info);

@@ -12,7 +12,7 @@
 | [EventExample.cs](../Samples~/Runtime/EventExample.cs) | `IEvent` / `IAsyncEvent` 对象与 `Action` / `Func` 委托的同步、异步订阅、派发和配对解绑 |
 | [TaskExample.cs](../Samples~/Runtime/TaskExample.cs) | 完成与结果任务、全部 Delay、条件等待、消费与异常、Timer / Tick 注册移除、线程切换、对象与 Unity 请求适配器 |
 | [LifecycleExample.cs](../Samples~/Runtime/LifecycleExample.cs) | 注册和移除框架帧循环 |
-| [ControllerExample.cs](../Samples~/Runtime/ControllerExample.cs) | 生命周期、重复进入与完成事件、一至三个参数、组件与监听管理、管理器查询和自定义 `IController` |
+| [BusinessSceneExample.cs](../Samples~/Runtime/BusinessSceneExample.cs) | 生命周期、重复进入与完成事件、一至三个参数、组件与监听管理、管理器查询和自定义 `IScene` |
 | [WindowExample.cs](../Samples~/Runtime/WindowExample.cs) | 同名预制体、`IWindowUI` 自动绑定与组件、一至三个 `ITParams` 参数及 UI 组合、Resources 路径和 WindowManager 操作 |
 | [ResourceExample.cs](../Samples~/Runtime/ResourceExample.cs) | Bundle、资产与实例的同步 / 异步加载、批量实例、状态和依赖查询、资源场景原语与请求配对释放 |
 | [PoolExample.cs](../Samples~/Runtime/PoolExample.cs) | 对象池创建、预加载、租出、归还和指定 / 全局销毁 |

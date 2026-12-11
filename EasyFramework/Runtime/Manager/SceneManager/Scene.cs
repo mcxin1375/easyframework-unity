@@ -2,27 +2,27 @@ using System;
 
 namespace EasyFramework
 {
-    public abstract partial class Controller<T> : IController, ITimerObject
+    public abstract partial class Scene<T> : IScene, ITimerObject
     {
         public event Action OnEnterEvent;
         public event Action OnExitEvent;
 
-        private IControllerComponent[] _components = Array.Empty<IControllerComponent>();
+        private ISceneComponent[] _components = Array.Empty<ISceneComponent>();
         private bool _listenersStarted;
 
-        public bool IsEnter => ControllerManager.Instance.HasEnter(this);
-        public bool IsActive => ControllerManager.Instance.HasActive(this);
+        public bool IsEnter => SceneManager.Instance.HasEnter(this);
+        public bool IsActive => SceneManager.Instance.HasActive(this);
         public virtual bool IsTimerAlive => IsEnter && IsActive;
         protected virtual bool UpdateEnabled => IsEnter && IsActive;
 
-        void IController.OnCreate()
+        void IScene.OnCreate()
         {
-            _components = ReflectionUtility.FindFieldsAndProperties<IControllerComponent>(this);
+            _components = ReflectionUtility.FindFieldsAndProperties<ISceneComponent>(this);
             foreach (var component in _components) component.Register(this);
             OnCreate();
             foreach (var component in _components) component.OnCreate();
         }
-        async ETask IController.OnEnterAsync()
+        async ETask IScene.OnEnterAsync()
         {
             if (!_listenersStarted)
             {
@@ -37,7 +37,7 @@ namespace EasyFramework
             foreach (var component in _components) await component.OnAfterEnterAsync();
             OnEnterEvent?.Invoke();
         }
-        async ETask IController.OnExitAsync()
+        async ETask IScene.OnExitAsync()
         {
             if (_listenersStarted)
             {
@@ -49,28 +49,28 @@ namespace EasyFramework
             foreach (var component in _components) await component.OnExitAsync();
             OnExitEvent?.Invoke();
         }
-        void IController.OnSetActive(bool active)
+        void IScene.OnSetActive(bool active)
         {
             OnSetActive(active);
             foreach (var component in _components) component.OnSetActive(active);
         }
-        void IController.OnUpdate()
+        void IScene.OnUpdate()
         {
             if (!UpdateEnabled) return;
             OnUpdate();
             foreach (var component in _components) { if (!UpdateEnabled) break; component.OnUpdate(); }
         }
-        void IController.OnLateUpdate()
+        void IScene.OnLateUpdate()
         {
             if (!UpdateEnabled) return;
             OnLateUpdate();
             foreach (var component in _components) { if (!UpdateEnabled) break; component.OnLateUpdate(); }
         }
-        void IController.OnDestroy()
+        void IScene.OnDestroy()
         {
             OnDestroy();
             foreach (var component in _components) component.OnDestroy();
-            _components = Array.Empty<IControllerComponent>();
+            _components = Array.Empty<ISceneComponent>();
         }
 
         protected virtual void OnCreate() { }

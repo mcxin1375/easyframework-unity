@@ -1,6 +1,6 @@
 # EasyFramework for Unity
 
-EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.8`。
+EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.9`。
 
 [核心能力](#核心能力) · [快速开始](#快速开始) · [文档索引](#文档索引) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
@@ -40,7 +40,7 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 ### 业务、界面与基础模块
 
 - **FlowMachine**：由业务创建和持有，异步编排状态的预进入、退出与进入，支持参数和取消。[了解 FlowMachine](Documentation/Runtime/FlowMachine.md)
-- **Controller**：用进入、退出、激活和帧分发组织业务流程，支持组件与参数传递。
+- **Scene**：用进入、退出、激活和帧分发组织业务流程，支持组件与参数传递。
 - **Window**：按类型管理窗口，支持分层、同步或异步打开、带参和生命周期回调；可结合 Roslyn 生成器辅助 UI 绑定。
 - **常用模块**：事件、FSM、场景、输入、音频、对象池、Sprite 与 Shader。
 - **Profiler**：独立程序集，提供性能与错误面板和 Shader 错误通知。
@@ -88,11 +88,11 @@ public sealed class Bootstrap : MonoBehaviour
         await F.InitializeAsync();
         if (this == null) return;
 
-        await GameController.Instance.EnterAsync();
+        await F.SceneManager.EnterAsync<GameScene>();
     }
 }
 
-public sealed class GameController : Controller<GameController>
+public sealed class GameScene : Scene<GameScene>
 {
     protected override async ETask OnEnterAsync()
     {
@@ -107,7 +107,7 @@ public sealed class HelloWindow : Window
 }
 ```
 
-先等待 `F.InitializeAsync()`，再使用资源、窗口和 DLC。Controller 也可以通过 `F.ControllerManager` 的泛型接口进入和退出；异步打开的窗口应等待完成后再访问。
+先等待 `F.InitializeAsync()`，再使用资源、窗口和 DLC。业务 Scene 通过 `F.SceneManager` 的泛型接口进入和退出；Unity 场景加载使用 `F.SceneLoader`。异步打开的窗口应等待完成后再访问。
 
 Editor 默认使用编辑器资源加载器，可在不构建 Bundle 的情况下调试。Player 需要先构建资源并准备 DLC。长期持有资源时，结束使用后应先销毁实例，再使用同一个 `IResRequest` 释放资源。窗口的关闭、销毁和资源释放约定见 [WindowManager](Documentation/Runtime/WindowManager.md)；完整示例见 [ResLoader](Documentation/Runtime/ResLoader.md)。
 
@@ -141,8 +141,8 @@ PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBu
 | 方向        | 文档                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 入门与示例     | [快速开始](Documentation/GettingStarted.md) · [示例说明](Documentation/Examples.md)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 框架基础      | [F](Documentation/Runtime/F.md) · [ETask](Documentation/Runtime/ETask.md) · [Settings](Documentation/Runtime/EasyFrameworkSettings.md) · [Behaviour](Documentation/Runtime/FBehaviour.md)                                                                                                                                                                                                                                                                                                                         |
-| 业务组织      | [FlowMachine](Documentation/Runtime/FlowMachine.md) · [Controller](Documentation/Runtime/ControllerManager.md) · [同步事件](Documentation/Runtime/Event.md) · [异步事件](Documentation/Runtime/AsyncEvent.md)                                                                                                                                                                                                                                                                                                                                                                   |
+| 框架基础      | [F](Documentation/Runtime/F.md) · [ETask](Documentation/Runtime/ETask.md) · [Settings](Documentation/Runtime/EasyFrameworkSettings.md) · [Behaviour](Documentation/Runtime/FBehaviour.md) · [TParams](Documentation/Runtime/TParams.md)                                                                                                                                                                                                                                                                                                                         |
+| 业务组织      | [FlowMachine](Documentation/Runtime/FlowMachine.md) · [Scene](Documentation/Runtime/SceneManager.md) · [同步事件](Documentation/Runtime/Event.md) · [异步事件](Documentation/Runtime/AsyncEvent.md)                                                                                                                                                                                                                                                                                                                                                                   |
 | 资源与内容     | [ResLoader](Documentation/Runtime/ResLoader.md) · [DLCManager](Documentation/Runtime/DLCManager.md)                                                                                                                                                                                                                                                                                                                                                         |
 | UI 与表现    | [WindowManager](Documentation/Runtime/WindowManager.md) · [SceneLoader](Documentation/Runtime/SceneLoader.md) · [SpriteLoader](Documentation/Runtime/SpriteLoader.md) · [ShaderLoader](Documentation/Runtime/ShaderLoader.md)                                                                                                                                                                                                                                                                                     |
 | 常用模块      | [InputManager](Documentation/Runtime/InputManager.md) · [PoolManager](Documentation/Runtime/PoolManager.md) · [AudioPlayer](Documentation/Runtime/AudioPlayer.md)                                                                                                                                                                                                                                                                                                                                                 |
@@ -154,7 +154,7 @@ PlayerBuilder 只构建 Player。需要更新资源时，先单独执行 AssetBu
 - DLC 已提供基础版本和文件下载，**独立分包下载暂不可用**。
 - HybridCLR 是可选集成。构建、下载与加载依赖项目配置，完整热更新流程需要在目标平台验证。
 - ECS 是可选功能，项目直接创建、更新和销毁 `FWorld`；框架不会默认创建或驱动它。详见 [ECS 文档](Documentation/Runtime/WorldManager.md)。
-- Controller 支持管理器帧分发与 `ExitAllAsync()`；不同进入、退出入口的事件行为和异常处理见 [Controller 文档](Documentation/Runtime/ControllerManager.md)。
+- Scene 支持管理器帧分发与 `ExitAllAsync()`；不同进入、退出入口的事件行为和异常处理见 [Scene 文档](Documentation/Runtime/SceneManager.md)。
 
 Profiler 的采样与显示需要在目标 Unity Player 和设备上验证；已有验证的范围与限制见 [Profiler 文档](Documentation/Runtime/Profiler.md)。
 

@@ -7,6 +7,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityScene = UnityEngine.SceneManagement.Scene;
+using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace EasyFramework
 {
@@ -18,7 +20,7 @@ namespace EasyFramework
         public bool IsActive { get; private set; }
         
         public EResState State  { get; private set; } = EResState.Unloaded;
-        public Scene Scene;
+        public UnityScene Scene;
         public LoadSceneMode Mode;
 
         public float LoadingProgress
@@ -126,7 +128,7 @@ namespace EasyFramework
         public void TrySetActive()
         {
             if (!Scene.IsValid()) return;
-            SceneManager.SetActiveScene(Scene);
+            UnitySceneManager.SetActiveScene(Scene);
         }
 
         public GameObject FindSceneRootObj(string objName)
@@ -137,7 +139,7 @@ namespace EasyFramework
             return null;
         }
 
-        internal void OnLoaded(Scene scene, LoadSceneMode mode)
+        internal void OnLoaded(UnityScene scene, LoadSceneMode mode)
         {
             Scene = scene;
             Mode = mode;
@@ -147,7 +149,7 @@ namespace EasyFramework
 
             // FDebug.Log($"OnSceneLoaded: {SceneName}, state: {State}", LogTag.EasyFramework);
         }
-        internal void OnUnloaded(Scene scene)
+        internal void OnUnloaded(UnityScene scene)
         {
             Scene = scene;
             State = EResState.Unloaded;

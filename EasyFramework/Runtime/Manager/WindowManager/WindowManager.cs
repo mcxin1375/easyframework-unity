@@ -96,82 +96,62 @@ namespace EasyFramework
         public T Open<T>() where T : class, IWindow, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.Open(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            if (window is ITParams t) t.SetParamsDefault();
-
-            return OpenWindow(window) ? window : null;
+            var parameters = window is ITParams target ? TParamsObject.RentDefault(target) : null;
+            return OpenWindow(window, parameters) ? window : null;
         }
-        public T Open<T, TK1>(in TK1 tk1) where T : class, IWindow, ITParams<TK1>, new()
+        public T Open<T, T1>(T1 tk1) where T : class, IWindow, ITParams<T1>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.Open(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1);
-
-            return OpenWindow(window) ? window : null;
+            var parameters = TParamsObject<T1>.Rent(in tk1, window);
+            return OpenWindow(window, parameters) ? window : null;
         }
-        public T Open<T, TK1, TK2>(in TK1 tk1, in TK2 tk2) where T : class, IWindow, ITParams<TK1, TK2>, new()
+        public T Open<T, T1, T2>(T1 tk1, T2 tk2) where T : class, IWindow, ITParams<T1, T2>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.Open(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1, in tk2);
-
-            return OpenWindow(window) ? window : null;
+            var parameters = TParamsObject<T1, T2>.Rent(in tk1, in tk2, window);
+            return OpenWindow(window, parameters) ? window : null;
         }
-        public T Open<T, TK1, TK2, TK3>(in TK1 tk1, in TK2 tk2, in TK3 tk3) where T : class, IWindow, ITParams<TK1, TK2, TK3>, new()
+        public T Open<T, T1, T2, T3>(T1 tk1, T2 tk2, T3 tk3) where T : class, IWindow, ITParams<T1, T2, T3>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.Open(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1, in tk2, in tk3);
-
-            return OpenWindow(window) ? window : null;
+            var parameters = TParamsObject<T1, T2, T3>.Rent(in tk1, in tk2, in tk3, window);
+            return OpenWindow(window, parameters) ? window : null;
         }
         public IWindow Open(Type type, object[] tParams = null)
         {
             var window = GetOrCreateWindow(type);
-            FDebug.Log($"F.UISystem.Open(type: {type.Name}), uiLayer: {window.UILayer}");
-            if (window is ITParams t) t.SetParams(tParams);
-
-            return OpenWindow(window) ? window : null;
+            var parameters = window is ITParams target ? TParamsObject.Rent(tParams, target) : null;
+            return OpenWindow(window, parameters) ? window : null;
         }
         public ETask<T> OpenAsync<T>() where T : class, IWindow, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.OpenAsync(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            if (window is ITParams t) t.SetParamsDefault();
-
-            return OpenWindowAsync(window);
+            var parameters = window is ITParams target ? TParamsObject.RentDefault(target) : null;
+            return OpenWindowAsync(window, parameters);
         }
-        public ETask<T> OpenAsync<T, TK1>(in TK1 tk1) where T : class, IWindow, ITParams<TK1>, new()
+        public ETask<T> OpenAsync<T, T1>(T1 tk1) where T : class, IWindow, ITParams<T1>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.OpenAsync(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1);
-
-            return OpenWindowAsync(window);
+            var parameters = TParamsObject<T1>.Rent(in tk1, window);
+            return OpenWindowAsync(window, parameters);
         }
-        public ETask<T> OpenAsync<T, TK1, TK2>(in TK1 tk1, in TK2 tk2) where T : class, IWindow, ITParams<TK1, TK2>, new()
+        public ETask<T> OpenAsync<T, T1, T2>(T1 tk1, T2 tk2) where T : class, IWindow, ITParams<T1, T2>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.OpenAsync(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1, in tk2);
-
-            return OpenWindowAsync(window);
+            var parameters = TParamsObject<T1, T2>.Rent(in tk1, in tk2, window);
+            return OpenWindowAsync(window, parameters);
         }
-        public ETask<T> OpenAsync<T, TK1, TK2, TK3>(in TK1 tk1, in TK2 tk2, in TK3 tk3) where T : class, IWindow, ITParams<TK1, TK2, TK3>, new()
+        public ETask<T> OpenAsync<T, T1, T2, T3>(T1 tk1, T2 tk2, T3 tk3) where T : class, IWindow, ITParams<T1, T2, T3>, new()
         {
             var window = GetOrCreateWindow<T>();
-            FDebug.Log($"F.UISystem.OpenAsync(type: {typeof(T).Name}), uiLayer: {window.UILayer}");
-            window.SetParams(in tk1, in tk2, in tk3);
-
-            return OpenWindowAsync(window);
+            var parameters = TParamsObject<T1, T2, T3>.Rent(in tk1, in tk2, in tk3, window);
+            return OpenWindowAsync(window, parameters);
         }
         public ETask<IWindow> OpenAsync(Type type, object[] tParams = null)
         {
             var window = GetOrCreateWindow(type);
-            FDebug.Log($"F.UISystem.OpenAsync(type: {type.Name}), uiLayer: {window.UILayer}");
-            if (window is ITParams t) t.SetParams(tParams);
-
-            return OpenWindowAsync(window);
+            var parameters = window is ITParams target ? TParamsObject.Rent(tParams, target) : null;
+            return OpenWindowAsync(window, parameters);
         }
         public void Close(IWindow window) => CloseWindow(window, true);
         public void Close<T>() where T : class, IWindow, new() => CloseWindow(GetWindow<T>(), true);
@@ -235,77 +215,89 @@ namespace EasyFramework
             return null;
         }
 
-        private bool OpenWindow(IWindow window)
+        private bool OpenWindow(IWindow window, ITParamsObject parameters)
         {
-            var uiLayer = window.UILayer;
-            if (window.IsLoading)
+            try
             {
-                FDebug.LogError($"F.UISystem.OpenWindow({window.GetType().Name}): window is loading.");
+                var uiLayer = window.UILayer;
+                FDebug.Log($"F.UISystem.Open(type: {window.GetType().Name}), uiLayer: {uiLayer}");
+                if (window.IsLoading)
+                {
+                    FDebug.LogError($"F.UISystem.OpenWindow({window.GetType().Name}): window is loading.");
+                    return false;
+                }
+
+                if (_windowLayerDict.TryGetValue(window, out var curLayer) && curLayer != uiLayer)
+                    RemoveWindow(window);
+
+                if (!_uiLayerWindowDict.TryGetValue(uiLayer, out var windowLayerInfo)) return false;
+            
+                _windowLayerDict[window] = uiLayer;
+                _needRefresh = true;
+
+                try
+                {
+                    windowLayerInfo.Add(window);
+                    parameters?.ApplyTo();
+                    window.Open(windowLayerInfo.LayerBehaviour);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    FDebug.LogException(e);
+                }
+                finally
+                {
+                    windowLayerInfo.RefreshOrder();
+                }
+            
+                DestroyWindow(window);
                 return false;
             }
-
-            if (_windowLayerDict.TryGetValue(window, out var curLayer) && curLayer != uiLayer)
-                RemoveWindow(window);
-
-            if (!_uiLayerWindowDict.TryGetValue(uiLayer, out var windowLayerInfo)) return false;
-            
-            _windowLayerDict[window] = uiLayer;
-            _needRefresh = true;
-
-            try
-            {
-                windowLayerInfo.Add(window);
-                window.Open(windowLayerInfo.LayerBehaviour);
-                return true;
-            }
-            catch (Exception e)
-            {
-                FDebug.LogException(e);
-            }
-            finally
-            {
-                windowLayerInfo.RefreshOrder();
-            }
-            
-            DestroyWindow(window);
-            return false;
+            finally { parameters?.Return(); }
         }
 
-        private async ETask<T> OpenWindowAsync<T>(T window) where T : class, IWindow
+        private async ETask<T> OpenWindowAsync<T>(T window, ITParamsObject parameters) where T : class, IWindow
         {
-            var uiLayer = window.UILayer;
-            if (window.IsLoading)
-            {
-                FDebug.LogError($"F.UISystem.OpenWindow({window.GetType().Name}): window is loading.");
-                return null;
-            }
-
-            if (_windowLayerDict.TryGetValue(window, out var curLayer) && curLayer != uiLayer)
-                RemoveWindow(window);
-
-            if (!_uiLayerWindowDict.TryGetValue(uiLayer, out var windowLayerInfo)) return null;
-            
-            _windowLayerDict[window] = uiLayer;
-            _needRefresh = true;
-
             try
             {
-                windowLayerInfo.Add(window);
-                await window.PreLoadAsync(windowLayerInfo.LayerBehaviour);
-                window.Open(windowLayerInfo.LayerBehaviour);
-                return window;
-            }
-            catch (Exception e)
-            {
-                FDebug.LogException(e);
-            }
-            finally
-            {
-                windowLayerInfo.RefreshOrder();
-            }
+                var uiLayer = window.UILayer;
+                FDebug.Log($"F.UISystem.OpenAsync(type: {window.GetType().Name}), uiLayer: {uiLayer}");
+                if (window.IsLoading)
+                {
+                    FDebug.LogError($"F.UISystem.OpenWindow({window.GetType().Name}): window is loading.");
+                    return null;
+                }
 
-            DestroyWindow(window);
-            return null;
+                if (_windowLayerDict.TryGetValue(window, out var curLayer) && curLayer != uiLayer)
+                    RemoveWindow(window);
+
+                if (!_uiLayerWindowDict.TryGetValue(uiLayer, out var windowLayerInfo)) return null;
+            
+                _windowLayerDict[window] = uiLayer;
+                _needRefresh = true;
+
+                try
+                {
+                    windowLayerInfo.Add(window);
+                    await window.PreLoadAsync(windowLayerInfo.LayerBehaviour);
+                    parameters?.ApplyTo();
+                    window.Open(windowLayerInfo.LayerBehaviour);
+                    return window;
+                }
+                catch (Exception e)
+                {
+                    FDebug.LogException(e);
+                }
+                finally
+                {
+                    windowLayerInfo.RefreshOrder();
+                }
+
+                DestroyWindow(window);
+                return null;
+            }
+            finally { parameters?.Return(); }
         }
 
         private void CloseWindow(IWindow window, bool refreshAll)

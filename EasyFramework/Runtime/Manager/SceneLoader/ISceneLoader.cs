@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityScene = UnityEngine.SceneManagement.Scene;
 
 namespace EasyFramework
 {
@@ -16,7 +17,7 @@ namespace EasyFramework
         bool IsLoaded(string sceneName);
         bool IsLoading(string sceneName);
         bool IsUnloading(string sceneName);
-        Scene GetScene(string sceneName);
+        UnityScene GetScene(string sceneName);
         void SetActive(string sceneName);
         GameObject FindActiveSceneRootObj(string name);
         GameObject FindSceneRootObj(string sceneName, string name);

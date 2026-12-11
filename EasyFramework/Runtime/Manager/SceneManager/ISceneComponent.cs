@@ -6,9 +6,9 @@
 
 namespace EasyFramework
 {
-    public interface IControllerComponent
+    public interface ISceneComponent
     {
-        void Register(IController controller);
+        void Register(IScene scene);
         void OnCreate();
         ETask OnEnterAsync();
         ETask OnAfterEnterAsync();
@@ -20,7 +20,7 @@ namespace EasyFramework
         void OnLateUpdate();
         void OnDestroy();
     }
-    public interface IControllerLoading : IObjectTask
+    public interface ISceneLoading : IObjectTask
     {
         bool IObjectTask.IsCompleted => !IsLoading;
 

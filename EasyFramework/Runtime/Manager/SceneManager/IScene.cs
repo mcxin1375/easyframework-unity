@@ -1,6 +1,6 @@
 namespace EasyFramework
 {
-    public interface IController
+    public interface IScene
     {
         bool IsEnter { get; }
         bool IsActive { get; }

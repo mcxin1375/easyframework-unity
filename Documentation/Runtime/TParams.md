@@ -1,0 +1,33 @@
+# TParamsObject
+
+`TParamsObject` 临时保存参数，可以在租用时绑定 `ITParams` 目标，再在后续时机应用参数。它使用 `ObjectPool<T>.Shared`，不依赖 Scene 或其他业务模块；租用时不会调用目标对象的参数 setter。
+
+```csharp
+using EasyFramework;
+
+static void Apply<T>(ITParams<T> target, in T value)
+{
+    var parameters = TParamsObject<T>.Rent(in value, target);
+    try
+    {
+        ITParamsObject requestParameters = parameters;
+        requestParameters.ApplyTo();
+    }
+    finally
+    {
+        parameters.Return();
+    }
+}
+```
+
+支持 `TParamsObject<T1>`、`TParamsObject<T1, T2>` 和 `TParamsObject<T1, T2, T3>`，其 `Rent` 按顺序接收对应数量的 `in` 参数，最后一个可选参数 `target` 接收与参数类型和顺序完全匹配的 `ITParams<T...>`。目标会被缓存，供无参 `ApplyTo()` 使用；未传入目标或目标为 `null` 时，`ApplyTo()` 不执行任何操作。
+
+非泛型版本提供两种入口：`TParamsObject.Rent(object[] values, ITParams target = null)` 在应用时调用 `target.SetParams(values)`；`TParamsObject.RentDefault(ITParams target = null)` 在应用时调用 `target.SetParamsDefault()`。前者即使传入 `null` 也调用数组重载，不会转成默认参数。参数数组保留调用方引用，不复制数组或其中的对象。
+
+租用后可以通过 `ITParamsObject` 持有。`TryApplyTo(ITParams target)` 对传入的对象立即尝试设置参数：泛型版本在目标类型匹配时返回 `true`，目标为 `null` 或类型不匹配时返回 `false`；非泛型版本接受任意非空 `ITParams` 目标。它不会改变租用时缓存的目标；目标 setter 自身抛出的异常会继续向调用方传播。
+
+`ApplyTo` 和 `TryApplyTo` 不会自动归还，持有者应在成功、异常或取消时调用一次 `Return`，归还后不再使用该对象。值类型在租用时复制到参数对象，引用类型保存对象引用，不深拷贝。归还时会清除绑定目标及保存的值和引用，包括结构体中的引用。
+
+预热后，在对象池容量足够且目标 setter 不分配的情况下，租用、应用和归还参数对象不会新增闭包分配，泛型版本也不会因结构体参数装箱。非泛型版本接收已有的 `object[]`，调用方将值类型放入数组时仍会装箱；首次创建对象、池容量不足以及目标 setter 的行为也可能产生分配。
+
+源码：[ITParams.cs](../../EasyFramework/Runtime/Core/TParams/ITParams.cs)、[TParams.cs](../../EasyFramework/Runtime/Core/TParams/TParams.cs)、[ObjectPool.cs](../../EasyFramework/Runtime/Core/ObjectPool/ObjectPool.cs)。

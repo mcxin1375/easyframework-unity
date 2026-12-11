@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 using Object = UnityEngine.Object;
 
 namespace EasyFramework
@@ -261,7 +262,7 @@ namespace EasyFramework
                 return;
             }
 
-            SceneManager.LoadScene(sceneName, mode);
+            UnitySceneManager.LoadScene(sceneName, mode);
         }
         public async ETask<AsyncOperation> LoadSceneAsync(string sceneName, LoadSceneMode mode = LoadSceneMode.Single, IResRequest handler = null)
         {
@@ -272,12 +273,12 @@ namespace EasyFramework
                 return null;
             }
 
-            return SceneManager.LoadSceneAsync(sceneName, mode);
+            return UnitySceneManager.LoadSceneAsync(sceneName, mode);
         }
         public ETask<AsyncOperation> UnloadSceneAsync(string sceneName, IResRequest handler = null)
         {
             Unload(sceneName, handler);
-            var result = SceneManager.UnloadSceneAsync(sceneName);
+            var result = UnitySceneManager.UnloadSceneAsync(sceneName);
             return ETask.FromResult(result);
         }
         
