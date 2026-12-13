@@ -26,8 +26,8 @@ namespace EasyFramework.Editor
 
         protected override void OnDrawSettingsAfter(string searchContext)
         {
-            EditorGUILayout.HelpBox("用于 Player 构建的配置，按 Order 升序选择第一个 IPlayerBuilderOptions。显示 None 表示未找到配置。", MessageType.Info);
-            ToolDrawHelper.DrawExtension("BuildPlayerOptions", PlayerBuilder.Instance.BuildPlayerOptions);
+            EditorGUILayout.HelpBox("用于 Player 构建的处理器，按 Order 升序选择第一个 IPlayerBuilderHandler。显示 None 表示未找到配置。", MessageType.Info);
+            ToolDrawHelper.DrawExtension("BuildHandler", PlayerBuilder.Instance.BuildHandler);
             ToolDrawHelper.DrawExtensions(PlayerBuilder.Instance.ReportExtensions);
         }
     }

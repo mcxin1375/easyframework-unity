@@ -5,9 +5,9 @@ using UnityEngine;
 
 namespace EasyFramework.Samples.Modules.Editor
 {
-    // 创建配置资产才参与扩展；Order=-100 使此配置优先于默认 IPlayerBuilderOptions。
+    // 创建配置资产才参与扩展；Order=-100 使此处理器优先于默认处理器。
     [CreateAssetMenu(menuName = "EasyFramework/Samples/Player Settings")]
-    public sealed class PlayerBuilderExample : ScriptableObject, IPlayerBuilderOptions, IPlayerBuilderReport
+    public sealed class PlayerBuilderExample : ScriptableObject, IPlayerBuilderHandler, IPlayerBuilderReport
     {
         public string[] scenes;
         public string locationPathName;
@@ -19,16 +19,20 @@ namespace EasyFramework.Samples.Modules.Editor
         public string[] extraScriptingDefines;
         public int Order => -100;
 
-        public BuildPlayerOptions GetOptions(bool exportAndroidProject) => new BuildPlayerOptions
+        public BuildReport Build(bool exportAndroidProject = false)
         {
-            scenes = scenes,
-            locationPathName = exportAndroidProject ? androidProjectLocationPath : locationPathName,
-            assetBundleManifestPath = assetBundleManifestPath,
-            target = target,
-            options = options,
-            subtarget = subtarget,
-            extraScriptingDefines = extraScriptingDefines,
-        };
+            var buildOptions = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = exportAndroidProject ? androidProjectLocationPath : locationPathName,
+                assetBundleManifestPath = assetBundleManifestPath,
+                target = target,
+                options = options,
+                subtarget = subtarget,
+                extraScriptingDefines = extraScriptingDefines,
+            };
+            return BuildPipeline.BuildPlayer(buildOptions);
+        }
 
         public void OnBuildReport(BuildReport report)
             => Debug.Log($"Player 构建结果：{report.summary.result}，大小：{report.summary.totalSize}");

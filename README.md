@@ -115,11 +115,11 @@ Editor 默认使用编辑器资源加载器，可在不构建 Bundle 的情况�
 
 1. 在 `AssetBundleBuilder` 的 Build Directories 中配置资源目录。普通文件按文件分别打包，以 `.ab` 结尾的目录整体打包；会跳过 `Editor`、`.meta` 和配置的过滤项。多个 `IAssetBundleBuilderSettings` 的配置会合并、去重。
 2. 通过 `Create > EasyFramework > AppSettings` 创建应用配置，填写公司、产品、包标识、版本和 URL，并在 `Project Settings > EasyFramework` 中引用。
-3. 包内默认 PlayerBuilder 选项会使用当前 Build Target 和 Build Settings 中启用的场景；自定义参数可通过 `IPlayerBuilderOptions` 提供，并设置更靠前的 `Order`。
+3. 包内默认 PlayerBuilder 选项会使用当前 Build Target 和 Build Settings 中启用的场景；自定义发布流程可实现 `IPlayerBuilderHandler.Build()`，并设置更靠前的 `Order`。
 4. 使用 `StreamingAssets` 时，DLCBuilder 的 `copyToStreamingAssets` 默认开启；也可手动执行 `EasyFramework/Tools/DLCBuilder - CopyVersionToStreamingAssets`。`releaseVersion` 留空时使用本次构建的版本。
 5. 执行 `EasyFramework/Tools/PlayerBuilder - Execute`。
 
-PlayerBuilder 使用排序后优先级最高的 `IPlayerBuilderOptions` 提供构建参数；`applyAppSettings` 默认开启，会在构建前同步 AppSettings。需要更新资源时先单独执行 AssetBuilder。也可在 Editor 程序集中调用：
+PlayerBuilder 调用排序后优先级最高的 `IPlayerBuilderHandler` 执行发布，并将返回的报告分发给 `IPlayerBuilderReport`；`applyAppSettings` 默认开启，会在构建前同步 AppSettings。需要更新资源时先单独执行 AssetBuilder。也可在 Editor 程序集中调用：
 
 ```csharp
 using EasyFramework.Editor;

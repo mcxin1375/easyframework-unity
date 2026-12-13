@@ -10,6 +10,8 @@
 
 ### 变更
 
+- PlayerBuilder 将 `IPlayerBuilderOptions` 和默认实现 `PlayerBuilderOptions` 分别重命名为 `IPlayerBuilderHandler` 和 `PlayerBuilderHandler`；默认实现扩展原构建逻辑以执行发布并返回 `BuildReport`，PlayerBuilder 负责分发报告事件。
+- `PlayerBuilderHandler` 按 Build Target 分派到可重写的平台发布方法，保留默认的 Unity 构建实现。
 - 业务 Scene 的进入和退出按实例顺序推进；尚未开始的同实例请求只保留最新请求，被覆盖的任务会取消。`ExitAllAsync` 快照已创建实例并等待本批退出请求。
 - 窗口底层异步入口调整为 `IWindow.PreLoadAsync`，只创建和初始化窗口；`F.WindowManager.OpenAsync` 在预加载完成后设置参数并打开窗口，重叠请求不会修改正在打开窗口的参数。
 - Excel 工具根据 `OutputDataType` 生成 `.json` 或 `.bytes`，默认数据文件名不带后缀；命令行和 Unity 导入器只覆盖本次生成的文件，保留其他文件与 `.meta`。

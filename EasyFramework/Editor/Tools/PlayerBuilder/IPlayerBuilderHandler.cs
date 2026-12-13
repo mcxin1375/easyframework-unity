@@ -1,15 +1,15 @@
 /*----------------------------------------------------------------
 // author:Cookie(mcx)
-// date:2023/6/23
+// date:2026/12/13
 // describe:
 //----------------------------------------------------------------*/
 
-using UnityEditor;
+using UnityEditor.Build.Reporting;
 
 namespace EasyFramework.Editor
 {
-    public interface IPlayerBuilderOptions : IToolExtension
+    public interface IPlayerBuilderHandler : IToolExtension
     {
-        BuildPlayerOptions GetOptions(bool exportAndroidProject);
+        BuildReport Build(bool exportAndroidProject = false);
     }
 }

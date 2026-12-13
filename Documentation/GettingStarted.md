@@ -107,7 +107,7 @@ public sealed class HelloWindow : Window
 
 1. 通过 Create > EasyFramework > AppSettings 创建配置，设置公司、产品、App Name、包标识、版本、Build Index、DLCBuilder URL 和 DLCVersion URL。
 2. 在 Project Settings > EasyFramework 的 App Settings 字段引用配置。
-3. 包内已提供默认 PlayerBuilder 选项，使用当前 Build Target 和 Build Settings 中启用的场景；需要自定义 `BuildPlayerOptions` 时，实现 `IPlayerBuilderOptions` 并设置比默认选项更靠前的 `Order`。
+3. 包内已提供默认 PlayerBuilder 选项，使用当前 Build Target 和 Build Settings 中启用的场景；需要自定义发布过程时，实现 `IPlayerBuilderHandler.Build()` 并设置比默认处理器更靠前的 `Order`。
 4. `StreamingAssets` 模式下，DLCBuilder 的 `copyToStreamingAssets` 默认开启，会在构建时复制所选版本；`releaseVersion` 留空使用本次版本，也可手动执行 `DLCBuilder - CopyVersionToStreamingAssets`。
 5. 执行 EasyFramework/Tools/PlayerBuilder - Execute。
 

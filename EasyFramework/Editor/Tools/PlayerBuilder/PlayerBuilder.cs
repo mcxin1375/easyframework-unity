@@ -7,6 +7,7 @@
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 
 namespace EasyFramework.Editor
 {
@@ -15,9 +16,23 @@ namespace EasyFramework.Editor
         public override int Order => ToolOrder.PlayerBuilder;
 
         public IPlayerBuilderReport[] ReportExtensions => ToolExtension<IPlayerBuilderReport>.Instances;
-        public IPlayerBuilderOptions BuildPlayerOptions => ToolExtension<IPlayerBuilderOptions>.Instances?.FirstOrDefault();
+        public IPlayerBuilderHandler BuildHandler => ToolExtension<IPlayerBuilderHandler>.Instances?.FirstOrDefault();
 
-        protected override void OnSelfExecute() => PlayerBuilderUtility.BuildBySettings();
+        protected override void OnSelfExecute() => Build();
+
+        private void Build(bool exportAndroidProject = false)
+        {
+            var handler = BuildHandler;
+            if (handler == null)
+                throw new BuildFailedException("PlayerBuilder has no IPlayerBuilderHandler configuration.");
+
+            BuildReport report = handler.Build(exportAndroidProject);
+            if (report == null) throw new BuildFailedException("PlayerBuilder handler did not return a build report.");
+            foreach (var extension in ReportExtensions)
+                extension.OnBuildReport(report);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException($"Player build did not succeed: {report.summary.result}");
+        }
 
         /// <summary>以 Gradle 工程形式导出 Android Player。</summary>
         public void ExportAndroidProject()
@@ -25,7 +40,7 @@ namespace EasyFramework.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch the active Build Target to Android before exporting the Android project.");
 
-            PlayerBuilderUtility.BuildBySettings(true);
+            Build(true);
         }
 
         [MenuItem("EasyFramework/Tools/PlayerBuilder - Execute", priority = ToolOrder.PlayerBuilder)]
