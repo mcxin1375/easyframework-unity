@@ -162,37 +162,33 @@ namespace EasyFramework
 
         private async EVoid Execute(SceneState state, IRequest request)
         {
-            Exception parameterError = null;
-            if (request.IsEnter)
+            Exception requestError = null;
+            try
             {
-                try { request.SetParameters(); }
-                catch (Exception error) { parameterError = error; }
-            }
-
-            if (parameterError == null)
-            {
-                try
+                if (request.IsEnter) request.SetParameters();
+                var previous = ActiveScene;
+                bool wasEntered = _enterList.Remove(state.Scene);
+                if (request.IsEnter || wasEntered)
                 {
-                    var previous = ActiveScene;
-                    bool wasEntered = _enterList.Remove(state.Scene);
-                    if (request.IsEnter || wasEntered)
-                    {
-                        if (request.IsEnter) _enterList.Add(state.Scene);
-                        InvalidateFrame(state.Scene);
-                        RefreshActive(previous);
-                        if (request.IsEnter) await state.Scene.OnEnterAsync();
-                        else await state.Scene.OnExitAsync();
-                    }
+                    if (request.IsEnter) _enterList.Add(state.Scene);
+                    InvalidateFrame(state.Scene);
+                    RefreshActive(previous);
+                    if (request.IsEnter) await state.Scene.OnEnterAsync();
+                    else await state.Scene.OnExitAsync();
                 }
-                catch (Exception error) { FDebug.LogException(error); }
+            }
+            catch (Exception error)
+            {
+                if (request.IsEnter) requestError = error;
+                else FDebug.LogException(error);
             }
 
             state.Current = null;
             _deferPump++;
             try
             {
-                if (parameterError == null) request.Complete();
-                else request.Fail(parameterError);
+                if (requestError == null) request.Complete();
+                else request.Fail(requestError);
                 Schedule(state);
             }
             finally { _deferPump--; Drain(); }

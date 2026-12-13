@@ -472,20 +472,99 @@ namespace EasyFramework.Tests
             Assert.That(_manager.ActiveScene, Is.SameAs(second));
         }
 
-        [Test]
-        public void LifecycleFailures_AreLoggedAndCommittedMembershipIsPreserved()
+        [TestCase("scene listeners")]
+        [TestCase("component listeners")]
+        [TestCase("scene enter")]
+        [TestCase("component enter")]
+        [TestCase("scene after enter")]
+        [TestCase("component after enter")]
+        [TestCase("enter event")]
+        public void EnterFailure_PropagatesOriginalExceptionAndPreservesMembership(string stage)
         {
             var scene = First.Instance;
-            var enterFailure = new InvalidOperationException("enter failure");
-            scene.EnterAction = () => throw enterFailure;
-            _manager.EnterAsync<First>().GetAwaiter().GetResult();
+            var failure = new InvalidOperationException(stage);
+            Action fail = () => throw failure;
+            switch (stage)
+            {
+                case "scene listeners": scene.AddAction = fail; break;
+                case "component listeners": scene.Component.AddAction = fail; break;
+                case "scene enter": scene.EnterAction = fail; break;
+                case "component enter": scene.Component.EnterAction = fail; break;
+                case "scene after enter": scene.AfterAction = fail; break;
+                case "component after enter": scene.Component.AfterAction = fail; break;
+                case "enter event": scene.OnEnterEvent += fail; break;
+            }
+
+            var entering = _manager.EnterAsync<First>();
+            Assert.That(entering.Status, Is.EqualTo(ETaskStatus.Faulted));
+            Assert.That(Assert.Throws<InvalidOperationException>(() => entering.GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(_debugger.Exceptions, Is.Empty);
             Assert.That(scene.IsEnter, Is.True);
-            Assert.That(scene.Afters, Is.Zero);
-            var exitFailure = new InvalidOperationException("exit failure");
-            scene.ExitAction = () => throw exitFailure;
+            Assert.That(_manager.ActiveScene, Is.SameAs(scene));
+
             _manager.ExitAsync<First>().GetAwaiter().GetResult();
             Assert.That(scene.IsEnter, Is.False);
-            Assert.That(_debugger.Exceptions, Is.EqualTo(new[] { enterFailure, exitFailure }));
+        }
+
+        [Test]
+        public void AsyncEnterFailure_PropagatesAndDoesNotBlockPendingEnter()
+        {
+            var scene = First.Instance;
+            var gate = new ETaskCompletionSource();
+            scene.EnterGate = gate;
+            var entering = _manager.EnterAsync<First>();
+            var pending = _manager.EnterAsync<First>();
+            var failure = new InvalidOperationException("async enter failure");
+            scene.EnterGate = null;
+            gate.SetException(failure);
+
+            Assert.That(entering.Status, Is.EqualTo(ETaskStatus.Faulted));
+            Assert.That(Assert.Throws<InvalidOperationException>(() => entering.GetAwaiter().GetResult()), Is.SameAs(failure));
+            Assert.That(pending.GetAwaiter().GetResult(), Is.SameAs(scene));
+            Assert.That(scene.Enters, Is.EqualTo(2));
+            Assert.That(scene.Afters, Is.EqualTo(1));
+            Assert.That(_manager.ActiveScene, Is.SameAs(scene));
+        }
+
+        [Test]
+        public void EnterCancellation_IsPropagatedToTheCaller()
+        {
+            var scene = First.Instance;
+            var cancellation = new OperationCanceledException("enter canceled");
+            scene.EnterAction = () => throw cancellation;
+
+            var entering = _manager.EnterAsync<First>();
+            Assert.That(entering.Status, Is.EqualTo(ETaskStatus.Canceled));
+            Assert.That(Assert.Throws<OperationCanceledException>(() => entering.GetAwaiter().GetResult()), Is.SameAs(cancellation));
+        }
+
+        [Test]
+        public void ForgottenEnterFailure_IsReportedToTheUnobservedExceptionHandler()
+        {
+            var scene = First.Instance;
+            var failure = new InvalidOperationException("enter failure");
+            scene.EnterAction = () => throw failure;
+            Exception observed = null;
+            Action<Exception> handler = error => observed = error;
+            EVoidScheduler.UnobservedTaskException += handler;
+            try
+            {
+                _manager.EnterAsync<First>().Forget();
+                Assert.That(observed, Is.SameAs(failure));
+                Assert.That(_debugger.Exceptions, Is.Empty);
+            }
+            finally { EVoidScheduler.UnobservedTaskException -= handler; }
+        }
+
+        [Test]
+        public void ExitFailure_IsLoggedAndCommittedMembershipIsPreserved()
+        {
+            var scene = _manager.EnterAsync<First>().GetAwaiter().GetResult();
+            var failure = new InvalidOperationException("exit failure");
+            scene.ExitAction = () => throw failure;
+            _manager.ExitAsync<First>().GetAwaiter().GetResult();
+            Assert.That(scene.IsEnter, Is.False);
+            Assert.That(_debugger.Exceptions, Is.EqualTo(new[] { failure }));
         }
 
         [Test]
@@ -683,15 +762,15 @@ namespace EasyFramework.Tests
             public readonly List<bool> Activations = new();
             public readonly ProbeComponent Component = new();
             public ETaskCompletionSource EnterGate, ExitGate;
-            public Action EnterAction, ExitAction, UpdateAction;
+            public Action AddAction, EnterAction, AfterAction, ExitAction, UpdateAction;
             public Action<bool> ActiveAction;
             public int Creates, Adds, Enters, Afters, Removes, Exits, Updates, Lates;
             public bool UpdateWhenInactive;
             protected override bool UpdateEnabled => UpdateWhenInactive ? IsEnter : base.UpdateEnabled;
             protected override void OnCreate() { Creates++; Assert.That(Component.Scene, Is.SameAs(this)); }
-            protected override void OnAddListeners() => Adds++;
+            protected override void OnAddListeners() { Adds++; AddAction?.Invoke(); }
             protected override async ETask OnEnterAsync() { Enters++; EnterAction?.Invoke(); if (EnterGate != null) await EnterGate.Task; }
-            protected override ETask OnAfterEnterAsync() { Afters++; return ETask.CompletedTask; }
+            protected override ETask OnAfterEnterAsync() { Afters++; AfterAction?.Invoke(); return ETask.CompletedTask; }
             protected override void OnRemoveListeners() => Removes++;
             protected override async ETask OnExitAsync() { Exits++; ExitAction?.Invoke(); if (ExitGate != null) await ExitGate.Task; }
             protected override void OnSetActive(bool active) { Activations.Add(active); ActiveAction?.Invoke(active); }
@@ -702,9 +781,11 @@ namespace EasyFramework.Tests
         public sealed class ProbeComponent : SceneComponent
         {
             public int Enters, Exits;
+            public Action AddAction, EnterAction, AfterAction;
             public ETaskCompletionSource AfterGate;
-            protected override ETask OnEnterAsync() { Enters++; return ETask.CompletedTask; }
-            protected override async ETask OnAfterEnterAsync() { if (AfterGate != null) await AfterGate.Task; }
+            protected override void OnAddListeners() => AddAction?.Invoke();
+            protected override ETask OnEnterAsync() { Enters++; EnterAction?.Invoke(); return ETask.CompletedTask; }
+            protected override async ETask OnAfterEnterAsync() { AfterAction?.Invoke(); if (AfterGate != null) await AfterGate.Task; }
             protected override ETask OnExitAsync() { Exits++; return ETask.CompletedTask; }
         }
         public sealed class First : Probe<First> { }

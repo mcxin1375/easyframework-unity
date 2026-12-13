@@ -1,5 +1,11 @@
 # 更新日志
 
+## [未发布]
+
+### 修复
+
+- 业务 Scene 进入期间发生异常时，`F.SceneManager.EnterAsync` 现在向等待它的调用方传播原始异常，不再将请求标记为成功；失败不会自动回滚场景列表，详见 [SceneManager](Documentation/Runtime/SceneManager.md#异常与迁移)。
+
 ## [1.0.9] - 2026-12-11
 
 ### 新增

@@ -55,7 +55,11 @@ await F.SceneManager.ExitAsync<GameScene>();
 
 ## 异常与迁移
 
-`OnEnterAsync`、`OnExitAsync`、AfterEnter 和生命周期事件的异常由管理器记录，不重新抛出、不回滚列表，也不自动重试；业务资源是否完整初始化或清理需由业务自行处理。创建实例或 `OnCreate` 失败会向调用方传播，管理器移除该次缓存。参数 setter 失败也会向调用方传播。
+进入期间的监听绑定、`OnEnterAsync`、AfterEnter、组件回调或 `OnEnterEvent` 抛错时，`EnterAsync` 返回失败任务，等待时抛出原始异常；`OperationCanceledException` 对应取消状态。管理器不会重复记录该异常，调用方应通过 `await` 处理；无需等待时可使用 `Forget()` 交给未观察异常处理器。失败不会回滚 `EnterList`，也不会自动重试；场景仍可退出或再次进入，已提交的后续请求会继续处理。业务需要自行处理可能只完成一部分的初始化和清理。
+
+如果在 `FlowMachine` 的状态回调中进入场景，该异常会先传到状态回调，再由流程机按其异常策略记录并结束；流程机的 `EnterAsync` 不会向外重新抛出，详见 [FlowMachine](FlowMachine.md#切换异常与销毁)。
+
+`OnExitAsync` 和退出事件的异常仍由管理器记录，不重新抛出，也不回滚列表。创建实例或 `OnCreate` 失败会向调用方传播，管理器移除该次缓存。参数 setter 失败也会向调用方传播，且不会改变列表。激活回调异常的处理见上文。
 
 旧 `Controller<T>`、`IController`、`ControllerComponent` 及 `F.ControllerManager` 已迁移为 `Scene<T>`、`IScene`、`SceneComponent` 和 `F.SceneManager`，没有兼容层。将 `X.Instance.EnterAsync(...)` 改为 `F.SceneManager.EnterAsync<X, ...>(...)`，将实例退出改为 `F.SceneManager.ExitAsync<X>()`；`GetController` / `TopController` 分别改为 `GetScene` / `ActiveScene`。重编译依赖程序集。若同时使用 Unity 的 `SceneManager`，请使用 `UnityEngine.SceneManagement.SceneManager` 或类型别名。
 
