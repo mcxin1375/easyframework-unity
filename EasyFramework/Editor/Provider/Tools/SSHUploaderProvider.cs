@@ -13,6 +13,7 @@ namespace EasyFramework.Editor
     {
         private const string SettingsPath = ToolsProvider.SettingPath + "/" + nameof(SSHUploader);
         private static readonly string[] Protocols = { "SFTP", "FTP" };
+        private static readonly string[] SyncModes = { "AddOnly", "AddAndOverwrite", "MirrorLocal" };
         private string _installError;
         private string _executeError;
 
@@ -62,6 +63,8 @@ namespace EasyFramework.Editor
                         if (property.Name == "Password") value = EditorGUILayout.PasswordField(property.Name, value);
                         else if (property.Name == "Protocol" && Array.Exists(Protocols, item => item.Equals(value, StringComparison.OrdinalIgnoreCase)))
                             value = Protocols[EditorGUILayout.Popup(property.Name, value.Equals("FTP", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Protocols)];
+                        else if (property.Name == "SyncMode" && Array.Exists(SyncModes, item => item.Equals(value, StringComparison.OrdinalIgnoreCase)))
+                            value = SyncModes[EditorGUILayout.Popup(property.Name, Array.FindIndex(SyncModes, item => item.Equals(value, StringComparison.OrdinalIgnoreCase)), SyncModes)];
                         else value = EditorGUILayout.TextField(property.Name, value);
                         property.Value = value;
                     }

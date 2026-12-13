@@ -8,7 +8,7 @@
  *    不需要的一项保持 []，至少配置一个目录或文件映射。
  * 3. LocalPath 是本机路径，可写绝对路径，或相对于本配置文件所在目录。
  *    RemotePath 是服务器上的路径，统一使用 /。Windows 本地路径也建议使用 /。
- * 4. 配置只上传缺失或发生变化的文件，不会删除服务器上的其他文件。
+ * 4. SyncMode 可选 AddOnly（只添加）、AddAndOverwrite（添加并覆盖，默认）或 MirrorLocal（目录映射完全以本地为准，删除远端多余文件和目录）。
  *
  * 假设本文件在 Unity 工程的 EasyFramework.Tools/EasyFramework.SSH 目录：
  * - LocalPath 为 ../../Build/DLC，表示上传工程根目录的 Build/DLC 目录。
@@ -24,6 +24,7 @@
  */
 {
   "Protocol": "SFTP",
+  "SyncMode": "AddAndOverwrite",
   "Host": "192.168.1.100",
   "Port": 22,
   "Username": "deploy",

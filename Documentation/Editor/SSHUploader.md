@@ -53,9 +53,10 @@ SSHUploader.Instance.ExecuteSync();
 按以下步骤填写：
 
 1. `Protocol` 选择 `SFTP` 或 `FTP`，`Host` 填服务器 IP 或域名，`Port` 填服务器端口（填 `0` 使用默认端口）。
-2. 在 `Username` 和 `Password` 填服务器登录账号、密码。
-3. 在 `Directories` 添加要上传的目录，或在 `Files` 添加要上传的单个文件；不需要的一项保留空数组 `[]`。在 Unity 面板中使用 `Add Directories` 或 `Add Files` 添加映射。
-4. 每条映射的 `LocalPath` 填本机路径，`RemotePath` 填服务器上的目标路径。目录映射保留子目录结构；文件映射的目标路径必须包含文件名。
+2. `SyncMode` 选择同步方式：`AddOnly` 只上传远端不存在的文件；`AddAndOverwrite` 上传新增文件并覆盖变化文件；`MirrorLocal` 上传新增或变化文件，并删除目录映射范围内本地不存在的远端文件和目录。默认值为 `AddAndOverwrite`。
+3. 在 `Username` 和 `Password` 填服务器登录账号、密码。
+4. 在 `Directories` 添加要上传的目录，或在 `Files` 添加要上传的单个文件；不需要的一项保留空数组 `[]`。在 Unity 面板中使用 `Add Directories` 或 `Add Files` 添加映射。
+5. 每条映射的 `LocalPath` 填本机路径，`RemotePath` 填服务器上的目标路径。目录映射保留子目录结构；文件映射的目标路径必须包含文件名。
 
 例如，默认配置位于工程的 `EasyFramework.Tools/EasyFramework.SSH/` 时，`../../Build/DLC` 表示工程根目录下的 `Build/DLC`；映射到 `/uploads/DLC` 后，其中的 `Android/a.ab` 将上传为服务器上的 `/uploads/DLC/Android/a.ab`。
 
@@ -66,6 +67,7 @@ SSHUploader.Instance.ExecuteSync();
 | 字段 | 说明 |
 | --- | --- |
 | `Protocol` | `SFTP` 或 `FTP`。SFTP 使用 SSH，FTP 使用普通 FTP。 |
+| `SyncMode` | `AddOnly`、`AddAndOverwrite` 或 `MirrorLocal`。镜像删除仅作用于 `Directories` 映射范围，单文件映射不会触发目录清理。 |
 | `Host` / `Port` | 服务器地址及端口；端口为 0 时分别使用 SFTP 22 或 FTP 21。 |
 | `Username` / `Password` | 用户名和密码。密码存储在 JSON 中，面板仅隐藏显示；请保护配置文件。FTP 本身不加密连接。 |
 | `Directories` | 目录映射数组，每项填写 `LocalPath` 和 `RemotePath`。 |
@@ -85,6 +87,6 @@ RemotePath: /uploads/DLC
 [12/30] [########------------]  40%
 ```
 
-工具不删除远端多余文件。上传过程中断时已上传或正在覆盖的文件不会回滚；修复问题后可再次运行，已完成且信息一致的文件会跳过。两种入口都经过 `ToolBase` 生命周期。同步调用仅在上传成功后保存版本；弹窗调用在启动成功后保存版本，实际上传结果以命令行窗口为准。
+`MirrorLocal` 会在目录映射的文件上传成功后递归扫描远端目录，删除本地目录中不存在的远端文件，再从最深层开始删除多余目录。只保留本地映射出的文件；本地空目录不会单独创建。此模式会删除远端内容，请确认 `RemotePath` 指向专用资源目录。`AddOnly` 对已存在的远端文件一律跳过；`AddAndOverwrite` 和 `MirrorLocal` 根据文件大小与 UTC 修改时间（精确到秒）判断是否覆盖。上传过程中断时已上传或正在覆盖的文件不会回滚；清理只会在文件上传阶段完整成功后执行。两种入口都经过 `ToolBase` 生命周期。同步调用仅在上传成功后保存版本；弹窗调用在启动成功后保存版本，实际上传结果以命令行窗口为准。
 
 源码：[SSHUploader.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploader.cs)、[SSHUploaderUtility.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploaderUtility.cs)、[SSHUploaderProvider.cs](../../EasyFramework/Editor/Provider/Tools/SSHUploaderProvider.cs)。
