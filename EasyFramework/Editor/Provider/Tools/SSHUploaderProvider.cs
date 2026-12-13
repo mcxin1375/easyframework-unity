@@ -14,6 +14,7 @@ namespace EasyFramework.Editor
         private const string SettingsPath = ToolsProvider.SettingPath + "/" + nameof(SSHUploader);
         private static readonly string[] Protocols = { "SFTP", "FTP" };
         private static readonly string[] SyncModes = { "AddOnly", "AddAndOverwrite", "MirrorLocal" };
+        private static readonly string[] SyncModeLabels = { "0 - 只添加", "1 - 添加并覆盖", "2 - 完全以本地为准" };
         private string _installError;
         private string _executeError;
 
@@ -67,6 +68,11 @@ namespace EasyFramework.Editor
                             value = SyncModes[EditorGUILayout.Popup(property.Name, Array.FindIndex(SyncModes, item => item.Equals(value, StringComparison.OrdinalIgnoreCase)), SyncModes)];
                         else value = EditorGUILayout.TextField(property.Name, value);
                         property.Value = value;
+                    }
+                    else if (property.Value.Type == JTokenType.Integer && property.Name == "SyncMode")
+                    {
+                        var value = property.Value.Value<int>();
+                        property.Value = EditorGUILayout.Popup(property.Name, value is >= 0 and <= 2 ? value : 1, SyncModeLabels);
                     }
                     else if (property.Value.Type == JTokenType.Integer)
                         property.Value = EditorGUILayout.IntField(property.Name, property.Value.Value<int>());
