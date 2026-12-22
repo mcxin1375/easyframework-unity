@@ -36,7 +36,7 @@ namespace EasyFramework
         }
         void OnDestroy()
         {
-            FDebug.Log($"[{transform.name}] OnDestroy");
+            FDebug.Log($"{transform.name} OnDestroy");
             _ticker.Destroy();
         }
         

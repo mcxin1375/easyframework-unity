@@ -13,7 +13,7 @@ namespace EasyFramework.Editor
     public class SVCCollectorSettings : ProjectSettings<SVCCollectorSettings>
     {
         [Header("AssetBundleBuilder Extension")] 
-        public bool preprocessShaders = true;
+        public bool preprocessShaders = false;
         
         [Header("SVC Location")] 
         public string[] svcDirectories = new string[] { "Assets/Res/SVC" };

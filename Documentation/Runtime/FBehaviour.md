@@ -27,7 +27,7 @@ public sealed class GameTick : IFrameworkTick
 
 ## 销毁
 
-宿主销毁时通知当前活动列表中的 IFrameworkTick.OnDestroy。移除订阅不会调用该回调，业务需要自行清理移除对象。
+宿主销毁时输出 `[EasyFramework] OnDestroy`，并通知当前活动列表中的 IFrameworkTick.OnDestroy。移除订阅不会调用该回调，业务需要自行清理移除对象。
 
 当前宿主销毁后不会自动重建，也不会统一销毁所有单例或 ECS World。不要手动销毁宿主后继续使用框架。启动流程放在业务组件中并等待 F.InitializeAsync()。
 

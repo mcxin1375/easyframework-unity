@@ -2,6 +2,11 @@
 
 ## [未发布]
 
+### 变更
+
+- SVCCollector 的 Shader 变体裁剪在新建设置时默认关闭，已有项目保存的配置保持不变。
+- `FBehaviour` 的销毁日志直接使用宿主名称，避免重复添加方括号。
+
 ### 修复
 
 - 业务 Scene 进入期间发生异常时，`F.SceneManager.EnterAsync` 现在向等待它的调用方传播原始异常，不再将请求标记为成功；失败不会自动回滚场景列表，详见 [SceneManager](Documentation/Runtime/SceneManager.md#异常与迁移)。

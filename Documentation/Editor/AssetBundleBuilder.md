@@ -32,6 +32,8 @@ AB 名称列表按忽略大小写识别冲突；冲突名称会标红并置顶�
 
 默认扫描目录是 `Assets/Res_DLC`。实际项目应按资源布局修改，不要假设默认目录一定存在。
 
+SVCCollector 的 Shader 变体裁剪由 `Project Settings > EasyFramework Tools > SVCCollector` 中的 `preprocessShaders` 控制，新建设置时默认关闭；需要根据 Shader Variant Collection 裁剪 AssetBundle 变体时可手动开启。已有项目中保存的设置不会被新默认值覆盖。
+
 ## 两种资源配置方式
 
 ### 创建 AssetBundleBuildSettings
