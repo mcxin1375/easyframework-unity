@@ -46,18 +46,8 @@ namespace EasyFramework
             _downloadSlots = new SemaphoreSlim(Math.Max(1, parallel));
         }
 
-        public async ETask<EResult> UpdateAsync()
-        {
-            if (!await InitializeAsync()) return EResult.VersionError;
-
-            var versionInfo = VersionInfo;
-            var serverUrl = _currentServerUrl;
-            var tasks = new List<Task<string>>();
-            foreach (var info in versionInfo.hashFiles) tasks.Add(GetOrDownloadAsync(info, serverUrl));
-            var files = await Task.WhenAll(tasks);
-            if (VersionInfo != versionInfo) return EResult.VersionError;
-            return files.All(file => !string.IsNullOrEmpty(file)) ? EResult.Success : EResult.DownloadError;
-        }
+        public ETask<EResult> UpdateAsync(AssetBundleLoader loader = null, DLCVersion version = null, bool downloadAll = true)
+            => ActivateAsync(null, downloadAll, loader, version);
 
         public string GetResServerUrl(string resName)
         {
@@ -94,55 +84,115 @@ namespace EasyFramework
             return VersionInfo == versionInfo ? file : string.Empty;
         }
 
-        public async ETask<bool> InitializeAsync(string url = null)
+        public async ETask<bool> InitializeAsync(string url = null) =>
+            await ActivateAsync(url, false, null, null) == EResult.Success;
+
+        private async ETask<EResult> ActivateAsync(string url, bool downloadAll, AssetBundleLoader loader, DLCVersion version)
         {
             try
             {
-                var uid = VersionUid;
-                var serverUrl = ServerUrl;
-                bool explicitUrl = !url.IsNullOrWhiteSpace();
-                if (!explicitUrl && IsValidVersion(VersionInfo, uid))
+                var previous = VersionInfo;
+                var uid = version?.dlcVersionInfoUid ?? VersionUid;
+                var server = version == null ? ServerUrl : DLCHelper.GetDLCResListURL(version.versionName);
+                var candidate = await ReadManifestAsync(uid, server, url);
+                if (candidate == null) return EResult.VersionError;
+
+                // 同一版本可在运行时补全文件。不同版本只在业务加载前或完全释放后切换。
+                bool replaceIndex = loader != null && (candidate != previous || loader.Manifest == null);
+                if (replaceIndex && !loader.CanChangeVersion) return EResult.VersionError;
+                if (downloadAll)
                 {
-                    _currentServerUrl = serverUrl;
-                    return true;
+                    var tasks = new List<Task<string>>(candidate.hashFiles.Length);
+                    foreach (var info in candidate.hashFiles) tasks.Add(GetOrDownloadAsync(info, server));
+                    var files = await Task.WhenAll(tasks);
+                    if (files.Any(string.IsNullOrEmpty)) return EResult.DownloadError;
                 }
 
-                DLCVersionInfo versionInfo = null;
-                if (!explicitUrl)
+                if (replaceIndex)
+                {
+                    var file = candidate.GetFileInfo(AssetBundleManifest.FileName);
+                    if (file == null) return EResult.VersionError;
+                    var path = downloadAll ? Path.Combine(_dlcPath, file.fileName) : await GetOrDownloadAsync(file, server);
+                    if (string.IsNullOrEmpty(path)) return EResult.DownloadError;
+                    var index = AssetBundleLoader.PrepareIndex(File.ReadAllText(path), _dlcPath, candidate.GetFileName);
+                    if (previous != VersionInfo || !loader.CanChangeVersion) return EResult.VersionError;
+                    Publish(candidate, server, version);
+                    loader.ApplyIndex(index);
+                }
+                else
+                {
+                    if (previous != VersionInfo || version == null && (uid != VersionUid || server != ServerUrl))
+                        return EResult.VersionError;
+                    if (candidate == previous && server == _currentServerUrl && version == null) return EResult.Success;
+                    Publish(candidate, server, version);
+                }
+
+                DeleteUnversionedFiles();
+                return EResult.Success;
+            }
+            catch (Exception e)
+            {
+                FDebug.LogException(e);
+                return EResult.VersionError;
+            }
+        }
+
+        private async ETask<DLCVersionInfo> ReadManifestAsync(string uid, string server, string url)
+        {
+            if (string.IsNullOrEmpty(url))
+            {
+                if (VersionInfo != null && VersionInfo.uid == uid) return VersionInfo;
+                if (File.Exists(DLCVersionInfoLocalFile))
                 {
                     try
                     {
-                        if (File.Exists(DLCVersionInfoLocalFile)) versionInfo = LoadVersionInfo(File.ReadAllText(DLCVersionInfoLocalFile));
+                        var local = LoadVersionInfo(File.ReadAllText(DLCVersionInfoLocalFile));
+                        if (IsValidVersion(local, uid))
+                        {
+                            local.RefreshNames();
+                            return local;
+                        }
                     }
                     catch (Exception e) { FDebug.LogException(e); }
                 }
-                if (!IsValidVersion(versionInfo, explicitUrl ? null : uid))
-                {
-                    url = explicitUrl ? url : $"{serverUrl}/{DLCVersionInfo.FileName}";
-                    var content = await LoadTextAsync(url);
-                    versionInfo = LoadVersionInfo(content);
-                    if (!IsValidVersion(versionInfo, explicitUrl ? null : uid)) return false;
-                }
-                if (uid != VersionUid || serverUrl != ServerUrl) return false;
-
-                versionInfo.RefreshNames();
-                var tempFile = FileHelper.CreateDownloadTempPath(DLCVersionInfoLocalFile);
-                try
-                {
-                    ConfigHelper.Save(versionInfo, tempFile);
-                    FileHelper.ReplaceFileFromTemp(tempFile, DLCVersionInfoLocalFile);
-                }
-                finally { FileHelper.DeleteFile(tempFile); }
-
-                VersionInfo = versionInfo;
-                _currentServerUrl = serverUrl;
-                DeleteUnversionedFiles();
-                return true;
+                url = $"{server}/{DLCVersionInfo.FileName}";
             }
-            catch (Exception e) { FDebug.LogException(e); }
-            return false;
+            else uid = null; // StreamingAssets 的显式清单不依赖历史热更 UID。
+
+            var result = LoadVersionInfo(await LoadTextAsync(url));
+            if (!IsValidVersion(result, uid)) return null;
+            result.RefreshNames();
+            return result;
         }
-        
+
+        private void Publish(DLCVersionInfo candidate, string server, DLCVersion version)
+        {
+            string tempManifest = FileHelper.CreateDownloadTempPath(DLCVersionInfoLocalFile);
+            string tempConfig = null;
+            try
+            {
+                ConfigHelper.Save(candidate, tempManifest);
+                if (version == null)
+                    FileHelper.ReplaceFileFromTemp(tempManifest, DLCVersionInfoLocalFile);
+                else
+                {
+                    var config = DLCConfig.Instance;
+                    tempConfig = FileHelper.CreateTempPath(config.FilePath);
+                    ConfigHelper.Save(new DLCConfig { mainResUid = config.mainResUid, dlcVersion = version }, tempConfig);
+                    FileHelper.ReplacePathsFromTemp(new[] { (tempManifest, DLCVersionInfoLocalFile), (tempConfig, config.FilePath) });
+                    config.dlcVersion = version;
+                    config.Refresh();
+                }
+                VersionInfo = candidate;
+                _currentServerUrl = server;
+            }
+            finally
+            {
+                FileHelper.DeleteFile(tempManifest);
+                FileHelper.DeleteFile(tempConfig);
+            }
+        }
+
         public void DeleteUnversionedFiles()
         {
             if (!IsValidVersion(VersionInfo, null) || !Directory.Exists(_dlcPath)) return;

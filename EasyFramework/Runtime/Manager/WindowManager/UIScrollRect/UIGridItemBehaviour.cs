@@ -20,7 +20,8 @@ namespace EasyFramework
         [SerializeField] private bool isSelected;
         public bool IsSelected => isSelected;
         
-        public bool IsTimerAlive => gameObject != null && gameObject.activeSelf;
+        /// <summary>查询列表项是否处于显示状态。回收复用前需主动移除绑定的计时器。</summary>
+        public bool IsTimerAlive => this != null && gameObject.activeSelf;
         
         protected IUIScrollRectList UIScrollRectList { get; private set; }
 

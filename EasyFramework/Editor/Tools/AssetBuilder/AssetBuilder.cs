@@ -13,10 +13,6 @@ namespace EasyFramework.Editor
         public override int Order => ToolOrder.AssetBuilder;
         
         [MenuItem("EasyFramework/Tools/AssetBuilder - Execute", priority = Editor.ToolOrder.AssetBuilder)]
-        public static void MenuItem()
-        {
-            Instance.Execute();
-            AssetDatabase.Refresh();
-        }
+        public static void MenuItem() => Instance.Execute();
     }
 }

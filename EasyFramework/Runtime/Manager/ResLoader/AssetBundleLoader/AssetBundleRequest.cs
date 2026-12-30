@@ -11,11 +11,11 @@ namespace EasyFramework
         {
             get
             {
-                if (ReferList != null)
-                {
-                    foreach (var handler in ReferList) if (handler.Alive) return true;
-                }
-                return Time.time < AliveTime;
+                if (Time.time < AliveTime || MainInfo.IsLoading) return true;
+                foreach (var handler in ReferList) if (handler.Alive) return true;
+                if (MainInfo.Dependencies != null)
+                    foreach (var dependency in MainInfo.Dependencies) if (dependency.IsLoading) return true;
+                return false;
             }
         }
         public float AliveTime { get; private set; }
@@ -74,37 +74,13 @@ namespace EasyFramework
             return ab;
         }
 
-        public async ETask<AssetBundle> LoadAsync(IResRequest handler = null)
+        public ETask<AssetBundle> LoadAsync(IResRequest handler = null)
         {
             AliveTime = Time.time + EasyFrameworkSettings.Instance.resRequestAliveTime;
             AddRefer(handler);
-            
-            if (MainInfo.Dependencies?.Length > 0)
-            {
-                foreach (var depInfo in MainInfo.Dependencies)
-                {
-                    // await F.DLCManager.DownloadAsync(depInfo.FileName);
-                    depInfo.LoadAsync();
-                }
-            }
-            // await F.DLCManager.DownloadAsync(MainInfo.FileName);
+            foreach (var dep in MainInfo.Dependencies) dep.LoadAsync();
             MainInfo.LoadAsync();
-
-            return await new ETask<AssetBundle>(Task.Create(MainInfo, Task.State.Loading, out var token), token);
-            // return new ETask<AssetBundle>(Task.Create(MainInfo, Task.State.Loading, out var token), token);
-        }
-
-        public async ETask<bool> DownloadAsync()
-        {
-            if (MainInfo.Dependencies?.Length > 0)
-            {
-                foreach (var depInfo in MainInfo.Dependencies)
-                {
-                    var result = await F.DLCManager.DownloadAsync(depInfo.FileName);
-                    if (!result) return false;
-                }
-            }
-            return await F.DLCManager.DownloadAsync(MainInfo.FileName);
+            return new ETask<AssetBundle>(Task.Create(MainInfo, out var token), token);
         }
 
         public bool Unload(IResRequest handler, bool unloadAllLoadedObjects)
@@ -142,66 +118,27 @@ namespace EasyFramework
 
         sealed class Task : ETask.TaskAwaiter<AssetBundle>
         {
-            public enum State
-            {
-                Loading,
-                Unloading,
-            }
-
             private AssetBundleInfo _mainInfo;
-            private State _state;
 
             protected override bool OnTaskTick()
             {
                 if (!IsPending) return base.OnTaskTick();
-                if (IsOperationCompleted())
-                {
-                    TrySetResult(_mainInfo.Bundle);
-                    return false;
-                }
-
-                return true;
-            }
-
-            private bool IsOperationCompleted()
-            {
-                switch (_state)
-                {
-                    case State.Loading:
-                        if (_mainInfo.Dependencies?.Length > 0)
-                        {
-                            foreach (var depInfo in _mainInfo.Dependencies)
-                            {
-                                if (depInfo.State == AssetBundleInfo.AssetBundleState.Loading) return false;
-                            }
-                        }
-
-                        return _mainInfo.State != AssetBundleInfo.AssetBundleState.Loading;
-                    case State.Unloading:
-                        if (_mainInfo.Dependencies?.Length > 0)
-                        {
-                            foreach (var depInfo in _mainInfo.Dependencies)
-                            {
-                                if (depInfo.State == AssetBundleInfo.AssetBundleState.Unloading) return false;
-                            }
-                        }
-
-                        return _mainInfo.State != AssetBundleInfo.AssetBundleState.Unloading;
-                }
-
+                if (_mainInfo.IsLoading) return true;
+                foreach (var dep in _mainInfo.Dependencies) if (dep.IsLoading) return true;
+                TrySetResult(_mainInfo.Bundle);
                 return false;
             }
 
             protected override void OnTaskResult(ETaskStatus status)
             {
+                _mainInfo = null;
                 ObjectPool<Task>.Shared.Return(this);
             }
 
-            public static Task Create(AssetBundleInfo mainInfo, State state, out Guid token)
+            public static Task Create(AssetBundleInfo mainInfo, out Guid token)
             {
                 var task = ObjectPool<Task>.Shared.Rent();
                 task._mainInfo = mainInfo;
-                task._state = state;
                 task.Start(out token);
                 return task;
             }

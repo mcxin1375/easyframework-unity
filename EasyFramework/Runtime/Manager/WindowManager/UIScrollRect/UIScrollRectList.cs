@@ -8,7 +8,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using Object = UnityEngine.Object;
 
 namespace EasyFramework
 {
@@ -16,6 +15,7 @@ namespace EasyFramework
     {
         int ItemNumber { get; }
 
+        /// <summary>默认重建布局。滚动时网格已计算可见区间，传 false 只复用和绑定进出视野的项。</summary>
         void Refresh(bool forceUpdate = true);
         void SelectAt(int index);
         void OnItemButtonClick(Button button, int index);
@@ -24,14 +24,10 @@ namespace EasyFramework
     public class UIScrollRectList<TItem, TData> : IUIScrollRectList where TItem : UIGridItemBehaviour<TData>
     {
         public Action<TItem> OnItemSelected;
-        public Action<TItem> OnItemPress;
         public Action<Button, int> OnItemButtonAction;
-        
-        public Func<int, Vector2> GetItemSizeDelegate;
-        public Func<int, Vector2> GetItemPositionDelegate;
 
         public int SelectIndex { get; private set; } = -1;
-        public int ItemNumber => _dataList?.Count ?? 0;
+        public int ItemNumber => _dataList.Count;
         public IReadOnlyList<TData> DataList => _dataList;
         private readonly List<TData> _dataList = new();
         private readonly Dictionary<int, TItem> _itemDict = new();
@@ -44,7 +40,7 @@ namespace EasyFramework
         public void Initialize(UIScrollRectBehaviour behaviour)
         {
             Clear();
-            
+            if (_gridBehaviour != null && _gridBehaviour.UIScrollRectList == this) _gridBehaviour.UIScrollRectList = null;
             _behaviour = behaviour;
             _gridBehaviour = _behaviour.Grid;
             _gridBehaviour.UIScrollRectList = this;
@@ -61,6 +57,7 @@ namespace EasyFramework
             _itemPool.Clear();
             _recycleList.Clear();
             _dataList.Clear();
+            SelectIndex = -1;
         }
 
         public void Refresh(List<TData> list, int selectIndex = -1)
@@ -100,14 +97,14 @@ namespace EasyFramework
 
         public TData GetData(int index)
         {
-            if (_dataList == null) return default;
             if (index < 0 || index >= _dataList.Count) return default;
             return _dataList[index];
         }
 
+        /// <inheritdoc/>
         public void Refresh(bool forceRefresh = true)
         {
-            _gridBehaviour.RefreshItemPos(ItemNumber);
+            if (forceRefresh) _gridBehaviour.RefreshItemPos(ItemNumber);
             
             foreach (var key in _itemDict.Keys)
             {
@@ -151,7 +148,7 @@ namespace EasyFramework
         private TItem Take()
         {
             if (_itemPool.Count > 0) return _itemPool.Dequeue();
-            var go = Object.Instantiate(_gridBehaviour.baseItem, _gridBehaviour.rectTransform).gameObject;
+            var go = UnityEngine.Object.Instantiate(_gridBehaviour.baseItem, _gridBehaviour.rectTransform).gameObject;
             var behaviour = go.AddComponentEx<TItem>();
             behaviour.Create(this);
             return behaviour;

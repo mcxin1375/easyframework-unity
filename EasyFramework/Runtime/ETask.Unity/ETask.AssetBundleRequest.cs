@@ -47,6 +47,7 @@ namespace EasyFramework
             protected override void OnTaskResult(ETaskStatus status)
             {
                 _assetBundleRequest = null;
+                _cancellationToken = default;
                 ObjectPool<AssetBundleRequestTask>.Shared.Return(this);
             }
 

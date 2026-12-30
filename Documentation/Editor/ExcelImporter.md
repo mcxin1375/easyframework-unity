@@ -1,5 +1,7 @@
 # ExcelImporter
 
+Excel Viewer 可直接读取 `IExcelViewer.DrawObject` 的数组字段，也支持生成的 TableLoader 中每个表对象的公开 `Items` 数组。接入时只需返回已经加载完成的 TableLoader 实例。
+
 `ExcelImporter` 使用随框架提供的 `EasyFramework.Excel` 将 Excel 工作簿导出为 C# 配置类和数据文件。它是独立的 `ToolBase<ExcelImporter>` 工具，不会自动加入 AssetImporter 或 AssetBuilder 的执行链。
 
 ## 安装与运行
@@ -17,7 +19,7 @@ EasyFramework.Excel.exe --config <配置文件路径>
 - Unity 中打开 `Project Settings > EasyFramework Tools > ExcelImporter`。未安装 Excel 可执行文件时，提示框保持 Unity 默认高度，右侧显示 `Install` 按钮；按钮只安装 Excel 工具，不会覆盖已有配置和其他文件。
 - Project Settings 的 Provider 在注册时无需提前初始化绘制样式，样式在实际使用时创建。
 - 设置面板的 `configFilePath`，默认指向已安装工具的配置。路径可以是绝对路径，也可以相对于 Unity 工程根目录。面板在路径字段下按所选 JSON 的字段绘制参数，修改后直接保存到该文件；再次绘制时读取文件当前内容，导出也使用同一份文件。
-- 通过 `EasyFramework/Tools/ExcelImporter - Execute` 或 `ExcelImporter.Instance.Execute()` 导出。可执行文件不存在时会自动安装 Excel 工具，不影响其他工具。
+- 通过 `EasyFramework/Tools/ExcelImporter - Execute` 或 `ExcelImporter.Instance.Execute()` 导出。Unity 导入前自动安装或更新包内 Excel 程序，保留已有配置和工作簿。直接运行命令行前可通过安装菜单更新。
 
 ## JSON 配置
 
@@ -64,8 +66,10 @@ Excel 命令行工具只覆盖本次生成的文件，不清空代码和数据�
 
 从旧版工具升级或切换格式后，检查输出目录并移除不再使用的旧数据文件及其 `.meta`；例如，JSON 从 `ConfigData.bytes` 改为 `ConfigData.json` 后，两个同名资源同时存在可能影响按 `ConfigData` 加载或资源打包。确认项目没有依赖旧文件及其 GUID 后再移除；需要保留 GUID 时，请在 Unity 中迁移资源。
 
-导出器无法读取某个工作簿时可能输出 `WARN` 并跳过该文件，然后继续导出其他表格；此时需要查看日志，确认导出内容是否完整。
+参与导出的任一工作簿无法读取时，导出器会在写文件前以非零退出码停止并注明工作簿路径，保留已有数据和代码。需要排除的工作簿请使用 `#` 前缀。
 
 配置错误、安装失败或导出器返回非零退出码时会抛出异常，并保留旧输出。复制输出时如果发生文件系统错误，已经复制成功的文件不会自动回滚。`ToolBase` 在成功后刷新 AssetDatabase 并保存工具版本，失败时不会推进版本。
 
 源码：[ExcelImporter.cs](../../EasyFramework/Editor/Tools/ExcelImporter/ExcelImporter.cs)、[ExcelImporterSettings.cs](../../EasyFramework/Editor/Tools/ExcelImporter/ExcelImporterSettings.cs)、[ExcelImporterUtility.cs](../../EasyFramework/Editor/Tools/ExcelImporter/ExcelImporterUtility.cs)、[ExcelImporterProvider.cs](../../EasyFramework/Editor/Provider/Tools/ExcelImporterProvider.cs)。
+
+生成的 Table.Loader.g.cs 会显式启用可空引用类型注解。使用 TableLoader.LoadFromText 读取整个数据对象，通过对应表的 Items 遍历行，或通过 Get 查询指定键，查询不存在时返回 null。

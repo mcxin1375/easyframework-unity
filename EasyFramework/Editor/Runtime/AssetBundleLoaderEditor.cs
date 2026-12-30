@@ -92,7 +92,7 @@ namespace EasyFramework.Editor
                 return tmp.ToArray();
             }
 
-            return null;
+            return Array.Empty<T>();
         }
         public ETask<T> LoadAssetAsync<T>(string abName, IResRequest request = null) where T : Object => ETask.FromResult(LoadAsset<T>(abName, request));
         public ETask<T> LoadAssetAsync<T>(string abName, string assetName, IResRequest request = null) where T : Object => ETask.FromResult(LoadAsset<T>(abName, assetName, request));

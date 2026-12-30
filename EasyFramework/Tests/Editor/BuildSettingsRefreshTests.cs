@@ -46,6 +46,18 @@ namespace EasyFramework.Tests
             ToolExtension<IAssetBundleBuilderSettings>.Refresh();
         }
 
+        [TestCase(BuildTarget.StandaloneOSX, RuntimePlatform.OSXPlayer, "MacOS")]
+        [TestCase(BuildTarget.StandaloneLinux64, RuntimePlatform.LinuxPlayer, "Linux")]
+        [TestCase(BuildTarget.tvOS, RuntimePlatform.tvOS, "TvOS")]
+        [TestCase(BuildTarget.WSAPlayer, RuntimePlatform.WSAPlayerX64, "WSA")]
+        [TestCase(BuildTarget.StandaloneWindows64, RuntimePlatform.WindowsPlayer, "Windows")]
+        public void BuildOutput_UsesRuntimePlatformDirectory(BuildTarget target, RuntimePlatform runtime, string expected)
+        {
+            Assert.That(target.ToPlatformName(), Is.EqualTo(expected));
+            Assert.That(runtime.ToPlatformName(), Is.EqualTo(expected));
+            Assert.That(runtime.ToPlatform().ToBuildTarget(), Is.EqualTo(target));
+        }
+
         [Test]
         public void CachedDefaultSettings_ReadsCurrentDirectories()
         {

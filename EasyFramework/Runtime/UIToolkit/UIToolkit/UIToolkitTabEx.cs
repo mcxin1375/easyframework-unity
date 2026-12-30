@@ -1,101 +1,64 @@
-/*----------------------------------------------------------------
-// author:Cookie mcx
-// date:2023/4/14
-// describe:
-//----------------------------------------------------------------*/
-
 using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 
-
 namespace EasyFramework
 {
+    /// <summary>每个直接子元素绑定一个标签。数据为空时 SelectIndex 为 -1，且不派发选中事件。</summary>
     public class UIToolkitTabEx<T, K> where T : class, IUIToolkitTabItem<K>, new()
     {
-
-        public int SelectIndex { get; private set; }
+        public int SelectIndex { get; private set; } = -1;
         public K[] Datas { get; private set; }
+        public VisualElement VisualElement { get; }
 
-        public VisualElement VisualElement { get; private set; }
-
-
-        private readonly List<IUIToolkitTabItem<K>> _items = new List<IUIToolkitTabItem<K>>();
-        private readonly Action<T> _itemAction = null;
+        private readonly List<T> _items = new();
+        private readonly Action<T> _itemAction;
 
         public UIToolkitTabEx(VisualElement visualElement, Action<T> itemAction = null)
         {
             VisualElement = visualElement;
             _itemAction = itemAction;
-
-            for (int i = 0; i < VisualElement.childCount; i++)
+            for (int i = 0; i < visualElement.childCount; i++)
             {
-                T t = new T();
-                t.BindObject(VisualElement[i], OnItemAction);
-                t.SetActive(false);
-                _items.Add(t);
+                var item = new T();
+                item.BindObject(visualElement[i], selected => SelectAt(selected.TabIndex));
+                item.SetActive(false);
+                _items.Add(item);
             }
         }
 
+        /// <summary>数据数不能超过控件数量。保留有效选择，原下标失效时改选首项。</summary>
         public void RefreshData(K[] datas)
         {
+            int count = datas?.Length ?? 0;
+            if (count > _items.Count)
+                throw new ArgumentException($"标签数据数 {count} 超过已有控件数 {_items.Count}。", nameof(datas));
+
+            int next = SelectIndex >= 0 && SelectIndex < count ? SelectIndex : 0;
+            if (SelectIndex >= 0) _items[SelectIndex].SetSelect(false);
+            SelectIndex = -1;
             Datas = datas;
-
-            foreach (IUIToolkitTabItem<K> item in _items)
+            for (int i = 0; i < _items.Count; i++)
             {
-                item.SetActive(false);
+                _items[i].SetActive(i < count);
+                if (i < count) _items[i].RefreshData(datas[i], i);
             }
-
-            if (Datas == null) return;
-
-            for (int i = 0; i < Datas.Length; i++)
-            {
-                // 动态创建，暂时注释
-                // if (i >= _items.Count)
-                // {
-                //     T t = new T();
-                //
-                //     VisualTreeAsset asset =
-                //         AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Scripts/Editor/EditorWindow/MapEditorWindow/UIDocument/MapEditorTabItem.uxml");
-                //     TemplateContainer tmp = asset.Instantiate();
-                //     VisualElement.Add(tmp);
-                //     t.BindObject(tmp, OnItemAction);
-                //     _items.Add(t);
-                // }
-
-                IUIToolkitTabItem<K> item = _items[i];
-                item.SetActive(true);
-                item.RefreshData(Datas[i], i);
-            }
-
-            SelectAt(SelectIndex);
+            if (count > 0) SelectAt(next);
         }
 
+        /// <summary>忽略没有对应数据的标签。传入 -1 可清除选中且不派发回调。</summary>
         public void SelectAt(int index)
         {
-            GetItem(SelectIndex)?.SetSelect(false);
+            if (index < -1 || index >= (Datas?.Length ?? 0)) return;
+            if (SelectIndex >= 0) _items[SelectIndex].SetSelect(false);
             SelectIndex = index;
-
-            IUIToolkitTabItem<K> item = GetItem(SelectIndex);
-            item?.SetSelect(true);
-            _itemAction?.Invoke(item as T);
+            if (index < 0) return;
+            var item = _items[index];
+            item.SetSelect(true);
+            _itemAction?.Invoke(item);
         }
 
-        public IUIToolkitTabItem<K> GetItem(int index)
-        {
-            if (_items.Count > index && index >= 0)
-            {
-                return _items[index];
-            }
-
-            return null;
-        }
-
-        private void OnItemAction(IUIToolkitTabItem<K> item)
-        {
-            SelectAt(item?.TabIndex ?? SelectIndex);
-        }
-
-
+        public IUIToolkitTabItem<K> GetItem(int index) =>
+            index >= 0 && index < _items.Count ? _items[index] : null;
     }
 }

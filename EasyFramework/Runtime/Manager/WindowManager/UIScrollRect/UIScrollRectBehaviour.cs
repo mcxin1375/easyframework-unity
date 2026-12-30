@@ -92,7 +92,6 @@ namespace EasyFramework
             var viewport = scrollRect?.viewport != null ? scrollRect.viewport : GetComponent<RectTransform>();
             if (list == null || index < 0 || index >= list.ItemNumber || content == null || viewport == null) return;
 
-            grid.RefreshItemPos(list.ItemNumber);
             var itemPosition = grid.GetItemPos(index);
             var itemSize = grid.GetItemSize(index);
             var targetPosition = scrollRect.normalizedPosition;

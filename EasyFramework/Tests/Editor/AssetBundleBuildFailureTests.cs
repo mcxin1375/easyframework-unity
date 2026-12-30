@@ -21,6 +21,7 @@ namespace EasyFramework.Tests
         private string[] _directories;
         private BuildAssetBundleOptions _options;
         private bool _createManifest;
+        private bool _preprocessShaders;
         private string _assetRoot;
 
         [SetUp]
@@ -30,6 +31,7 @@ namespace EasyFramework.Tests
             _directories = settings.buildDirectories;
             _options = settings.buildAssetBundleOptions;
             _createManifest = settings.createManifestFile;
+            _preprocessShaders = SVCCollectorSettings.Instance.preprocessShaders;
             settings.createManifestFile = false;
             _root = Path.GetFullPath($"Library/Order5Validation/ABFailure-{Guid.NewGuid():N}");
             _output = Path.Combine(_root, "Output");
@@ -45,13 +47,24 @@ namespace EasyFramework.Tests
             settings.buildDirectories = _directories;
             settings.buildAssetBundleOptions = _options;
             settings.createManifestFile = _createManifest;
+            SVCCollectorSettings.Instance.preprocessShaders = _preprocessShaders;
             if (_assetRoot != null) AssetDatabase.DeleteAsset(_assetRoot);
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
 
         [Test]
+        public void AppendHash_CannotPublishAmbiguousResourceKeys()
+        {
+            AssetBundleBuilderSettings.Instance.buildAssetBundleOptions = BuildAssetBundleOptions.AppendHashToAssetBundleName;
+            var error = Assert.Throws<BuildFailedException>(() => AssetBundleBuilderUtility.BuildBySettings(_output));
+            Assert.That(error.Message, Does.Contain("AppendHashToAssetBundleName"));
+            AssertPreviousOutput();
+        }
+
+        [Test]
         public void InvalidBuildInput_ThrowsAndPreservesPreviousOutput()
         {
+            SVCCollectorSettings.Instance.preprocessShaders = true;
             var source = Path.Combine(_root, "NotAUnityAsset");
             Directory.CreateDirectory(source);
             File.WriteAllText(Path.Combine(source, "InvalidAsset.txt"), "outside the AssetDatabase");
@@ -60,6 +73,8 @@ namespace EasyFramework.Tests
 
             Assert.Throws<ArgumentException>(() => AssetBundleBuilderUtility.BuildBySettings(_output));
 
+            var processor = typeof(AssetBundleBuilder).Assembly.GetType("EasyFramework.Editor.SVCCollectorPreprocessShaders", true);
+            Assert.That(processor.GetProperty("Enabled").GetValue(null), Is.False);
             AssertPreviousOutput();
             Assert.That(Directory.GetDirectories(_root), Has.Length.EqualTo(2), "The failed build must remove its staging directory.");
         }
@@ -211,8 +226,15 @@ namespace EasyFramework.Tests
             try
             {
                 runtimeSettings.resLoaderMode = EResLoaderMode.StreamingAssets;
-                ((IDictionary<string, AssetBundleInfo>)loader.AbDict).Add(bundleName,
-                    new AssetBundleInfo(bundleName, manifest.GetAllDependencies(bundleName), Path.Combine(_output, bundleName)));
+                // 从最终 DLC 的物理文件读回，避免手写映射掩盖构建名与运行时资源键不一致。
+                var dlc = Path.Combine(_root, "ResList");
+                DLCBuilderUtility.BuildDLC(dlc, new[] { _output }, out var uid);
+                var version = ConfigHelper.LoadFromText<DLCVersionInfo>(
+                    File.ReadAllText(Path.Combine(dlc, DLCVersionInfo.FileName)), EConfigType.Newtonsoft, EConfigEncrypt.None, null);
+                Assert.That(version.uid, Is.EqualTo(uid));
+                version.RefreshNames();
+                var json = File.ReadAllText(Path.Combine(dlc, version.GetFileName(AssetBundleManifest.FileName)));
+                loader.ApplyIndex(AssetBundleLoader.PrepareIndex(json, dlc, version.GetFileName));
 
                 // Drive ETask manually in EditMode.
                 var tick = (Action)typeof(ETask).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)

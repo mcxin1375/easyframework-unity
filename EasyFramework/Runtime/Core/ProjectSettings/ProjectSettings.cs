@@ -28,8 +28,7 @@ namespace EasyFramework
 #if UNITY_EDITOR
             _instance = ReloadEditorOnly();
             return _instance;
-#endif
-
+#else
             var attribute = ReflectionUtility.GetCustomAttribute<ProjectSettingsAttribute>(typeof(T));
             if (attribute != null)
             {
@@ -46,6 +45,7 @@ namespace EasyFramework
             if (_instance == null) _instance = ScriptableObject.CreateInstance<T>();
             _instance.OnCreate();
             return _instance;
+#endif
         }
 
 #if UNITY_EDITOR

@@ -50,6 +50,7 @@ namespace EasyFramework
 
         private AsyncOperation _loadAsyncOperation;
         private AsyncOperation _unloadAsyncOperation;
+        private SharedETask _load;
 
         internal SceneInfo(string sceneName)
         {
@@ -68,61 +69,81 @@ namespace EasyFramework
                     FDebug.LogWarning($"Request Load({SceneName}), But state is [Loading] now");
                     break;
                 case EResState.Unloading:
-                    FDebug.LogWarning($"Request Load({SceneName}), But state is [Loading] now");
+                    FDebug.LogWarning($"Request Load({SceneName}), But state is [Unloading] now");
                     break;
             }
         }
+
         internal async ETask LoadAsync(LoadSceneMode mode)
         {
-            switch (State)
+            if (State == EResState.Unloading) await ETask.WaitWhile(this, info => info.State == EResState.Unloading);
+            if (State == EResState.Loaded) return;
+            if (State == EResState.Loading)
             {
-                case EResState.Loaded: break;
-                case EResState.Unloaded:
-                    _loadAsyncOperation = await F.ResLoader.LoadSceneAsync(SceneName, mode, this);
-                    State = _loadAsyncOperation == null ? EResState.Unloaded : EResState.Loading;
-                    await WaitLoadingAsync();
-                    break;
-                case EResState.Loading:
-                    await WaitLoadingAsync();
-                    break;
-                case EResState.Unloading:
-                    FDebug.LogWarning($"Request LoadAsync({SceneName}), But state is [Unloading] now");
-                    await WaitUnloadingAsync();
-                    _loadAsyncOperation = await F.ResLoader.LoadSceneAsync(SceneName, mode, this);
-                    State = _loadAsyncOperation == null ? EResState.Unloaded : EResState.Loading;
-                    await WaitLoadingAsync();
-                    break;
+                await _load;
+                return;
             }
+
+            _load = LoadCoreAsync(mode).Preserve();
+            try { await _load; }
+            finally { _load = default; }
         }
+
+        private async ETask LoadCoreAsync(LoadSceneMode mode)
+        {
+            State = EResState.Loading;
+            Alive = true;
+            try
+            {
+                _loadAsyncOperation = await F.ResLoader.LoadSceneAsync(SceneName, mode, this);
+                if (_loadAsyncOperation == null)
+                    throw new InvalidOperationException($"Scene load failed: {SceneName}");
+
+                await ETask.WaitWhile(this, info => info.State == EResState.Loading && !info._loadAsyncOperation.isDone);
+                if (State == EResState.Loading)
+                    throw new InvalidOperationException($"Scene load completed without the expected scene: {SceneName}");
+            }
+            catch
+            {
+                State = EResState.Unloaded;
+                Alive = false;
+                F.ResLoader.Unload(SceneName, this);
+                throw;
+            }
+            finally { _loadAsyncOperation = null; }
+        }
+
         internal async ETask UnloadAsync()
         {
-            switch (State)
+            if (State == EResState.Loading)
             {
-                case EResState.Unloaded: break;
-                case EResState.Loaded:
-                    _unloadAsyncOperation = await F.ResLoader.UnloadSceneAsync(SceneName, this);
-                    State = _unloadAsyncOperation == null ? EResState.Unloaded : EResState.Unloading;
-                    await WaitUnloadingAsync();
-                    break;
-                case EResState.Loading:
-                    FDebug.LogWarning($"Request UnloadAsync({SceneName}), But state is [Loading] now");
-                    await WaitLoadingAsync();
-                    _unloadAsyncOperation = await F.ResLoader.UnloadSceneAsync(SceneName, this);
-                    State = _unloadAsyncOperation == null ? EResState.Unloaded : EResState.Unloading;
-                    await WaitUnloadingAsync();
-                    break;
-                case EResState.Unloading:
-                    await WaitUnloadingAsync();
-                    break;
+                try { await _load; }
+                catch when (State == EResState.Unloaded) { return; }
             }
-        }
-        internal ETask WaitLoadingAsync()
-        {
-            return new ETask(Task.Create(this, EResState.Loading, out var token), token);
-        }
-        internal ETask WaitUnloadingAsync()
-        {
-            return new ETask(Task.Create(this, EResState.Unloading, out var token), token);
+            if (State == EResState.Unloaded) return;
+            if (State == EResState.Unloading)
+            {
+                await ETask.WaitWhile(this, info => info.State == EResState.Unloading);
+                return;
+            }
+
+            State = EResState.Unloading;
+            try
+            {
+                _unloadAsyncOperation = await F.ResLoader.UnloadSceneAsync(SceneName, this);
+                if (_unloadAsyncOperation == null)
+                    throw new InvalidOperationException($"Scene unload failed: {SceneName}");
+
+                await ETask.WaitWhile(this, info => info.State == EResState.Unloading && !info._unloadAsyncOperation.isDone);
+                if (State == EResState.Unloading)
+                    throw new InvalidOperationException($"Scene unload completed without unloading: {SceneName}");
+            }
+            catch
+            {
+                State = EResState.Loaded;
+                throw;
+            }
+            finally { _unloadAsyncOperation = null; }
         }
 
         public void TrySetActive()
@@ -146,55 +167,21 @@ namespace EasyFramework
             State = EResState.Loaded;
             Alive = true;
             _loadAsyncOperation = null;
-
-            // FDebug.Log($"OnSceneLoaded: {SceneName}, state: {State}", LogTag.EasyFramework);
         }
         internal void OnUnloaded(UnityScene scene)
         {
+            // Single 替换不经过显式 UnloadSceneAsync，需要在 Unity 的卸载通知中释放持有。
+            bool replaced = State == EResState.Loaded;
             Scene = scene;
             State = EResState.Unloaded;
             IsActive = false;
             Alive = false;
             _unloadAsyncOperation = null;
-
-            // FDebug.Log($"OnSceneUnloaded: {SceneName}, state: {State}", LogTag.EasyFramework);
+            if (replaced) F.ResLoader.Unload(SceneName, this);
         }
         internal void OnActiveChanged(bool value)
         {
             IsActive = value;
-        }
-        
-        sealed class Task : ETask.TaskAwaiter
-        {
-            private SceneInfo _info;
-            private EResState _state;
-            
-            private bool IsOperationCompleted => _info.State != _state;
-
-            protected override bool OnTaskTick()
-            {
-                if (!IsPending) return base.OnTaskTick();
-                if (IsOperationCompleted)
-                {
-                    TrySetResult();
-                    return false;
-                }
-                return true;
-            }
-            
-            protected override void OnTaskResult(ETaskStatus status)
-            {
-                ObjectPool<Task>.Shared.Return(this);
-            }
-
-            public static Task Create(SceneInfo mainInfo, EResState state, out Guid token)
-            {
-                var task = ObjectPool<Task>.Shared.Rent();
-                task._info = mainInfo;
-                task._state = state;
-                task.Start(out token);
-                return task;
-            }
         }
         
     }

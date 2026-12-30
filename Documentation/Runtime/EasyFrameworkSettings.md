@@ -14,8 +14,7 @@
 | `dlcVersionIndex` | 底包记录的 DLC 版本索引 |
 | `dlcDownloadLog` | 是否输出 DLC 文件下载完成日志，默认 `true`；日志还受 `debugLevel` 的 `Log` 级别控制 |
 | `downloadParallel` | DLC 下载并行数，默认 `3` |
-| `unzipParallel` | 保留字段，当前没有启用的框架解压模块使用它 |
-| `maxRetryCount` / `retryDelayMs` | 下载重试参数 |
+| `maxRetryCount` / `retryDelayMs` | UnityWebRequest 总尝试次数（默认 3）和普通 GET 重试间隔（默认 1000 毫秒，按实际时间） |
 | `uiRoot` / `resolution` / `uiRenderMode` | UI 根节点、分辨率和渲染模式 |
 | `debugLevel` | 调试日志级别 |
 
@@ -30,3 +29,9 @@ AppSettings 的 `DLCBuilderUrl` 指向 DLCBuilder 发布根目录，`DLCVersionU
 `IEditorBridgeObject`、`EditorBridge` 和 `EditorBridgeObject` 已移除；自定义代码如果实现或引用这些类型，需要移除相应引用。Editor 代码可直接使用 `UnityEditorHelper.LoadProjectSettings<T>()`。
 
 源码：[EasyFrameworkSettings.cs](../../EasyFramework/Runtime/Core/ProjectSettings/EasyFrameworkSettings.cs)、[ProjectSettings.cs](../../EasyFramework/Runtime/Core/ProjectSettings/ProjectSettings.cs)。
+
+配置面板中的下载参数由 DLC 和 UnityWebRequest 使用。旧解压模块及未使用的 `unzipParallel` 字段已移除，原有下载并发值保留。
+
+### 其他文件入口
+
+`LocalStorage` 的读写方法接收文件系统路径，裸文件名相对当前工作目录，缺失读取返回 null。`LocalStorageManager` 使用 DataPath 和业务目录组装路径。iOS 临时缓存可被系统清理，长期存档应放在业务明确指定的持久目录。`FileHelper.CopyFilesMD5` 遇到不存在的目标文件会执行首次复制，内容相同则保留现有文件。

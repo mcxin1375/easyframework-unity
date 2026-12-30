@@ -206,6 +206,10 @@ namespace EasyFramework
             CopyDirectory(sourceDirectory, destinationDirectory, true, true);
         }
         public static void CopyDirectory(string sourceDirectory, string destinationDirectory, bool compareDifferent, bool deleteNotExists, Action<string, int, int> copyAction = null)
+            => CopyDirectory(sourceDirectory, destinationDirectory, compareDifferent, deleteNotExists, copyAction, false);
+
+        internal static void CopyDirectory(string sourceDirectory, string destinationDirectory, bool compareDifferent, bool deleteNotExists,
+            Action<string, int, int> copyAction, bool preserveExistingMeta)
         {
             if (!Directory.Exists(sourceDirectory)) return;
 
@@ -226,6 +230,7 @@ namespace EasyFramework
 
                 string relativePath = Path.GetRelativePath(sourceDirectory, file);
                 string destinationFile = Path.Combine(destinationDirectory, relativePath);
+                if (preserveExistingMeta && file.EndsWith(".meta", PathComparison) && File.Exists(destinationFile)) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(destinationFile));
                 if (compareDifferent)
                 {
@@ -328,45 +333,47 @@ namespace EasyFramework
             }
         }
 
+        internal static readonly StringComparison PathComparison =
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+            StringComparison.OrdinalIgnoreCase;
+#else
+            Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+#endif
+
         public static void DeleteNotExistsMeta(string sourceDirectory, string destinationDirectory, Action<string> progressAction = null)
+            => DeleteNotExistsMeta(sourceDirectory, destinationDirectory, progressAction, null);
+
+        internal static void DeleteNotExistsMeta(string sourceDirectory, string destinationDirectory, Action<string> progressAction,
+            Action<int> beforeDelete)
         {
             if (!Directory.Exists(sourceDirectory) || !Directory.Exists(destinationDirectory)) return;
 
-            var localRelativeDirectories = Directory.GetDirectories(sourceDirectory, "*", SearchOption.AllDirectories)
-                .Select(item => Path.GetRelativePath(sourceDirectory, item).Replace('\\', '/')).ToHashSet();
-            var localRelativeFiles = Directory.GetFiles(sourceDirectory, "*", SearchOption.AllDirectories)
-                .Select(item => Path.GetRelativePath(sourceDirectory, item).Replace('\\', '/')).ToHashSet();
-
-            var desRelativeDirectories = Directory.GetDirectories(destinationDirectory, "*", SearchOption.AllDirectories)
-                .ToDictionary(item => Path.GetRelativePath(destinationDirectory, item).Replace('\\', '/'), item => item);
-            var desRelativeFiles = Directory.GetFiles(destinationDirectory, "*", SearchOption.AllDirectories)
-                .ToDictionary(item => Path.GetRelativePath(destinationDirectory, item).Replace('\\', '/'), item => item);
-
-            int index = 0;
-            float len = desRelativeFiles.Count + desRelativeDirectories.Count;
-            foreach (var dict in desRelativeFiles)
+            var comparer = PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var directories = Directory.EnumerateDirectories(sourceDirectory, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(sourceDirectory, path)).ToHashSet(comparer);
+            var files = Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(sourceDirectory, path)).ToHashSet(comparer);
+            var obsolete = new List<string>();
+            foreach (var path in Directory.EnumerateFiles(destinationDirectory, "*", SearchOption.AllDirectories))
             {
-                index++;
-                if (dict.Key.EndsWith(".meta"))
+                var relative = Path.GetRelativePath(destinationDirectory, path);
+                if (relative.EndsWith(".meta", PathComparison))
                 {
-                    string key = dict.Key.EndsWith(".meta") ? dict.Key.Replace(".meta", "") : dict.Key;
-                    //Console.WriteLine($"desRelativeFiles: {key}, {localRelativeFiles.Contains(key)}, {localRelativeDirectories.Contains(key)}");
-                    if (localRelativeFiles.Contains(key) || localRelativeDirectories.Contains(key)) continue;
+                    var asset = relative[..^5];
+                    if (files.Contains(asset) || directories.Contains(asset)) continue;
                 }
-                else
-                {
-                    if (localRelativeFiles.Contains(dict.Key)) continue;
-                }
-
-                DeleteDirectoryOrFile(dict.Value);
-                progressAction?.Invoke(dict.Value);
+                else if (files.Contains(relative)) continue;
+                obsolete.Add(path);
             }
+            obsolete.AddRange(Directory.EnumerateDirectories(destinationDirectory, "*", SearchOption.AllDirectories)
+                .Where(path => !directories.Contains(Path.GetRelativePath(destinationDirectory, path)))
+                .OrderByDescending(path => path.Length));
 
-            foreach (var dict in desRelativeDirectories)
+            beforeDelete?.Invoke(obsolete.Count);
+            foreach (var path in obsolete)
             {
-                if (localRelativeDirectories.Contains(dict.Key)) continue;
-                DeleteDirectoryOrFile(dict.Value);
-                progressAction?.Invoke(dict.Value);
+                DeleteDirectoryOrFile(path);
+                progressAction?.Invoke(path);
             }
         }
         

@@ -96,6 +96,7 @@ namespace EasyFramework
         {
             return Activator.CreateInstance(type);
         }
+        /// <summary>从指定程序集查找可实例化的实现，优先使用 ReflectionOrder 最大的类型。未指定程序集时扫描当前已加载程序集，未找到返回默认值。</summary>
         public static T CreateInstance<T>(params Assembly[] assemblies)
         {
             var types = FindInstanceTypes(typeof(T), assemblies);
@@ -209,7 +210,7 @@ namespace EasyFramework
                     tmpList.Add(type);
                 }
             }
-            return tmpList.ToArray();;
+            return tmpList.ToArray();
         }
 
         public static T GetCustomAttribute<T>(Type type) where T : Attribute => type.GetCustomAttribute<T>(true);

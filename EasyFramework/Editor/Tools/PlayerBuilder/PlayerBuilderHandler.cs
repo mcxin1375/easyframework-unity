@@ -47,7 +47,6 @@ namespace EasyFramework.Editor
                 case BuildTarget.WSAPlayer: return BuildWSA(options);
                 case BuildTarget.tvOS: return BuildTVOS(options);
                 case BuildTarget.StandaloneLinux64: return BuildLinux64(options);
-                case BuildTarget.StandaloneLinuxUniversal: return BuildLinuxUniversal(options);
                 default: return BuildOtherPlatform(options);
             }
         }

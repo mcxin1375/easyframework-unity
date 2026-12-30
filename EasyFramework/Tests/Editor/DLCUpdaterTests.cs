@@ -181,6 +181,56 @@ namespace EasyFramework.Tests
         }
 
         [Test]
+        public void Update_SwitchesBothIndexesAfterSuccess_AndKeepsBothAfterFailure() =>
+            Complete(Update_SwitchesBothIndexesAfterSuccess_AndKeepsBothAfterFailureAsync());
+
+        private async Task Update_SwitchesBothIndexesAfterSuccess_AndKeepsBothAfterFailureAsync()
+        {
+            var loader = new AssetBundleLoader();
+            try
+            {
+                var updater = _sandbox.Updater;
+                var cube = _sandbox.File("cube.ab", "v1");
+                var manifest = _sandbox.File(AssetBundleManifest.FileName, "{\"abNames\":[\"cube.ab\"]}");
+                _sandbox.ManifestText = ConfigHelper.ToJson(_sandbox.Manifest(cube, manifest));
+                Assert.That(await updater.UpdateAsync(loader), Is.EqualTo(DLCUpdater.EResult.Success));
+                var original = loader.AbDict["cube.ab"];
+                var oldFile = _sandbox.PathFor(cube);
+                var oldManifest = System.IO.File.ReadAllText(updater.DLCVersionInfoLocalFile);
+                Assert.That(Path.GetFullPath(original.FilePath), Is.EqualTo(oldFile));
+                loader.GetAllDependencies("Cube"); // 缓存旧版的大小写别名。
+
+                _sandbox.Uid = "v2";
+                var changed = _sandbox.File("cube.ab", "v2");
+                var extra = _sandbox.File("new.ab", "new");
+                manifest = _sandbox.File(AssetBundleManifest.FileName,
+                    "{\"abNames\":[\"cube.ab\",\"new.ab\"],\"depDict\":{\"cube.ab\":[\"new.ab\"]}}");
+                _sandbox.ManifestText = ConfigHelper.ToJson(_sandbox.Manifest(changed, extra, manifest));
+                _sandbox.DownloadContentOverride = "corrupt";
+                Assert.That(await updater.UpdateAsync(loader), Is.EqualTo(DLCUpdater.EResult.DownloadError));
+                Assert.That(loader.AbDict["cube.ab"], Is.SameAs(original));
+                Assert.That(updater.GetFilePath("cube.ab"), Is.EqualTo(oldFile));
+                Assert.That(System.IO.File.ReadAllText(updater.DLCVersionInfoLocalFile), Is.EqualTo(oldManifest));
+                Assert.That(System.IO.File.ReadAllText(oldFile), Is.EqualTo("v1"));
+
+                _sandbox.DownloadContentOverride = null;
+                _sandbox.ManifestText = ConfigHelper.ToJson(_sandbox.Manifest(changed, manifest));
+                Assert.That(await updater.UpdateAsync(loader), Is.EqualTo(DLCUpdater.EResult.VersionError));
+                Assert.That(loader.AbDict["cube.ab"], Is.SameAs(original));
+                Assert.That(System.IO.File.Exists(oldFile), Is.True);
+
+                _sandbox.ManifestText = ConfigHelper.ToJson(_sandbox.Manifest(changed, extra, manifest));
+                Assert.That(await updater.UpdateAsync(loader), Is.EqualTo(DLCUpdater.EResult.Success));
+                Assert.That(loader.GetAllDependencies("Cube"), Is.EqualTo(new[] { "new.ab" }));
+                Assert.That(Path.GetFullPath(loader.AbDict["new.ab"].FilePath), Is.EqualTo(_sandbox.PathFor(extra)));
+                Assert.That(Path.GetFullPath(loader.AbDict["cube.ab"].FilePath), Is.EqualTo(_sandbox.PathFor(changed)));
+                Assert.That(updater.GetFilePath("cube.ab"), Is.EqualTo(_sandbox.PathFor(changed)));
+                Assert.That(System.IO.File.Exists(oldFile), Is.False);
+            }
+            finally { ETask.RemoveTick(loader); }
+        }
+
+        [Test]
         public void Reinitialize_NewVersion_ResolvesCurrentHashInsteadOfCachedPath() => Complete(Reinitialize_NewVersion_ResolvesCurrentHashInsteadOfCachedPathAsync());
 
         private async Task Reinitialize_NewVersion_ResolvesCurrentHashInsteadOfCachedPathAsync()

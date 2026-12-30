@@ -23,7 +23,6 @@ namespace EasyFramework
         public IState CurrentState { get; protected set; }
 
         private readonly Dictionary<string, IState> _stateDict = new ();
-        private static Type[] _types;
 
         public FSM(Type[] types, params object[] args)
         {
@@ -35,11 +34,11 @@ namespace EasyFramework
             }
         }
 
+        /// <summary>仅创建标记了指定特性的同步状态。每台状态机独立持有实例。</summary>
         public static FSM CreateByAttribute<T>(params object[] args) where T : Attribute
         {
-            if (_types == null)
-                _types = ReflectionUtility.FindInstanceTypesByAttribute(typeof(T));
-            return new FSM(_types, args);
+            var types = ReflectionUtility.FindTypesByBaseTypeAndAttribute(typeof(IState), typeof(T), true);
+            return new FSM(types, args);
         }
 
         public void Enter<T, TK1>(TK1 t1) where T : class, IState, ITParams<TK1>, new()
@@ -98,11 +97,19 @@ namespace EasyFramework
         public bool IsEnter(string name) => CurrentState?.Name == name;
         public bool IsEnter<T>() => CurrentState?.Name == typeof(T).Name;
         
+        /// <summary>先退出当前状态以解除监听，再依次销毁所有状态。</summary>
         public void Destroy()
         {
-            foreach (var fsmState in _stateDict.Values) fsmState.Destroy();
-            _stateDict.Clear();
+            var current = CurrentState;
             CurrentState = null;
+            try { current?.Exit(); }
+            catch (Exception error) { FDebug.LogException(error); }
+            foreach (var state in _stateDict.Values)
+            {
+                try { state.Destroy(); }
+                catch (Exception error) { FDebug.LogException(error); }
+            }
+            _stateDict.Clear();
         }
 
         protected virtual void Enter(IState enterState)
@@ -112,7 +119,6 @@ namespace EasyFramework
                 enterState.Enter();
                 return;
             }
-            // fsmState.PreEnter();
             CurrentState?.Exit();
             CurrentState = enterState;
             CurrentState.Enter();

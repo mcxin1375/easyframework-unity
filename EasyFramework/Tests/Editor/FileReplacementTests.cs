@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using NUnit.Framework;
+using EasyFramework.Editor;
 
 namespace EasyFramework.Tests
 {
@@ -25,6 +26,131 @@ namespace EasyFramework.Tests
         public void TearDown()
         {
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Import_PreservesPairedMetaAndHonorsDeleteDiff(bool deleteDiff)
+        {
+            var from = Directory.CreateDirectory(Path.Combine(_root, "in")).FullName;
+            var to = Directory.CreateDirectory(Path.Combine(_root, "out")).FullName;
+            Directory.CreateDirectory(Path.Combine(from, "sprites"));
+            File.WriteAllText(Path.Combine(from, "sprites/icon.png"), "new");
+            File.WriteAllText(Path.Combine(from, "sprites/icon.png.meta"), "guid: different-source-icon");
+            File.WriteAllText(Path.Combine(from, "sprites.meta"), "guid: different-source-folder");
+            File.WriteAllText(Path.Combine(from, "sprites/new.png"), "new");
+            File.WriteAllText(Path.Combine(from, "sprites/new.png.meta"), "guid: added");
+            File.WriteAllText(Path.Combine(from, "paint.metal.png"), "paint");
+            Directory.CreateDirectory(Path.Combine(to, "sprites"));
+            File.WriteAllText(Path.Combine(to, "sprites/icon.png.meta"), "guid: icon");
+            File.WriteAllText(Path.Combine(to, "sprites.meta"), "guid: folder");
+            File.WriteAllText(Path.Combine(to, "paint.metal.png.meta"), "guid: paint");
+            File.WriteAllText(Path.Combine(to, "unused.asset"), "extra");
+            File.WriteAllText(Path.Combine(to, "unused.asset.meta"), "guid: unused");
+            var sawPreview = false;
+            void OnLog(string message, string stack, UnityEngine.LogType type)
+            {
+                if (message == $"ImportRes 即将清理 {to} 下的 2 项文件和目录。")
+                    sawPreview = File.Exists(Path.Combine(to, "unused.asset"));
+            }
+
+            UnityEngine.Application.logMessageReceived += OnLog;
+            try
+            {
+                Import(new ResImporterSettings.ResImporterConfig { from = from, to = to, deleteDiff = deleteDiff });
+                Assert.That(sawPreview, Is.EqualTo(deleteDiff));
+                Assert.That(File.ReadAllText(Path.Combine(to, "sprites/icon.png")), Is.EqualTo("new"));
+                Assert.That(File.ReadAllText(Path.Combine(to, "sprites/icon.png.meta")), Is.EqualTo("guid: icon"));
+                Assert.That(File.ReadAllText(Path.Combine(to, "sprites.meta")), Is.EqualTo("guid: folder"));
+                Assert.That(File.ReadAllText(Path.Combine(to, "sprites/new.png.meta")), Is.EqualTo("guid: added"));
+                Assert.That(File.ReadAllText(Path.Combine(to, "paint.metal.png.meta")), Is.EqualTo("guid: paint"));
+                Assert.That(File.Exists(Path.Combine(to, "unused.asset")), Is.EqualTo(!deleteDiff));
+                Assert.That(File.Exists(Path.Combine(to, "unused.asset.meta")), Is.EqualTo(!deleteDiff));
+            }
+            finally { UnityEngine.Application.logMessageReceived -= OnLog; }
+        }
+
+        [TestCase("input", "input/./")]
+        [TestCase("input", "input/export")]
+        [TestCase("input/raw", "input")]
+        [TestCase("input", "first/../first/output")]
+        [TestCase("first/output", "input")]
+        [TestCase("input", "first/source/nested")]
+        public void Import_RejectsOverlappingDirectoriesBeforeAnyCopy(string from, string to)
+        {
+            var first = new ResImporterSettings.ResImporterConfig
+            {
+                from = Path.Combine(_root, "first/source"),
+                to = Path.Combine(_root, "first/output")
+            };
+            var second = new ResImporterSettings.ResImporterConfig
+            {
+                from = Path.Combine(_root, from),
+                to = Path.Combine(_root, to)
+            };
+            Directory.CreateDirectory(first.from);
+            Directory.CreateDirectory(second.from);
+            File.WriteAllText(Path.Combine(first.from, "sentinel.txt"), "new");
+            var source = Path.Combine(second.from, "keep.txt");
+            File.WriteAllText(source, "keep");
+
+            Assert.Throws<ArgumentException>(() => Import(first, second));
+            Assert.That(File.Exists(Path.Combine(first.to, "sentinel.txt")), Is.False);
+            Assert.That(File.ReadAllText(source), Is.EqualTo("keep"));
+        }
+
+        [Test]
+        public void Import_CaseOnlyChange_PreservesAssetAndMetaOnCaseInsensitiveVolumes()
+        {
+            var from = Directory.CreateDirectory(Path.Combine(_root, "Art")).FullName;
+            var to = Directory.CreateDirectory(Path.Combine(_root, "ArtBackup")).FullName;
+            File.WriteAllText(Path.Combine(from, "icon.png"), "new");
+            File.WriteAllText(Path.Combine(to, "Icon.png"), "old data");
+            File.WriteAllText(Path.Combine(to, "Icon.png.meta"), "guid: existing");
+            var ignoreCase = File.Exists(Path.Combine(to, "icon.png"));
+            Import(new ResImporterSettings.ResImporterConfig { from = from, to = to });
+            Assert.That(File.ReadAllText(Path.Combine(to, "icon.png")), Is.EqualTo("new"));
+            if (ignoreCase) Assert.That(File.ReadAllText(Path.Combine(to, "Icon.png.meta")), Is.EqualTo("guid: existing"));
+            else Assert.That(File.Exists(Path.Combine(to, "Icon.png.meta")), Is.False);
+        }
+
+        [Test]
+        public void CopyDirectory_StillCopiesMetaLikeAnyOtherFile()
+        {
+            var from = CreateDirectory("in", "asset.meta", "guid: new");
+            var to = CreateDirectory("out", "asset.meta", "guid: old");
+            FileHelper.CopyDirectory(from, to, false, false);
+            Assert.That(File.ReadAllText(Path.Combine(to, "asset.meta")), Is.EqualTo("guid: new"));
+        }
+
+        private static void Import(params ResImporterSettings.ResImporterConfig[] mappings)
+        {
+            var settings = UnityEngine.ScriptableObject.CreateInstance<ResImporterSettings>();
+            try
+            {
+                settings.resImporterConfigs = mappings;
+                ((IToolEvent<AssetImporter>)settings).OnExecute();
+            }
+            finally { UnityEngine.Object.DestroyImmediate(settings); }
+        }
+
+        [Test]
+        public void CopyFilesMD5_CopiesMissingAndChangedFilesAndPreservesUnchangedOnes()
+        {
+            var file = CreateFile("sample.txt", "first");
+            var directory = Path.Combine(_root, "output");
+            var copy = Path.Combine(directory, "sample.txt");
+            FileHelper.CopyFilesMD5(new[] { file }, directory);
+            Assert.That(File.ReadAllText(copy), Is.EqualTo("first"));
+
+            File.SetLastWriteTimeUtc(copy, new System.DateTime(2020, 1, 1, 0, 0, 0, System.DateTimeKind.Utc));
+            var stamp = File.GetLastWriteTimeUtc(copy);
+            FileHelper.CopyFilesMD5(new[] { file }, directory);
+            Assert.That(File.GetLastWriteTimeUtc(copy), Is.EqualTo(stamp));
+
+            File.WriteAllText(file, "other");
+            FileHelper.CopyFilesMD5(new[] { file }, directory);
+            Assert.That(File.ReadAllText(copy), Is.EqualTo("other"));
         }
 
         [Test]

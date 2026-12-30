@@ -66,18 +66,15 @@ namespace EasyFramework.Editor
         [MenuItem("EasyFramework/Editor/PersistentDataPath(Clear)", priority = Priority + 200)]
         private static void PersistentDataPathClear()
         {
-            FileHelper.ClearDirectory(Application.persistentDataPath);
+            if (EditorUtility.DisplayDialog("清空本项目持久化目录", Application.persistentDataPath, "清空", "取消"))
+                FileHelper.ClearDirectory(Application.persistentDataPath);
         }
         
         [MenuItem("EasyFramework/Editor/PlayerPrefs-DeleteAll", false, priority = Priority + 300)]
         public static void PlayerPrefsDeleteAll()
         {
-            PlayerPrefs.DeleteAll();
-        }
-        [MenuItem("EasyFramework/Editor/EditorPrefs-DeleteAll", false, priority = Priority + 300)]
-        public static void EditorPrefsDeleteAll()
-        {
-            EditorPrefs.DeleteAll();
+            if (EditorUtility.DisplayDialog("清空本项目 PlayerPrefs", Application.productName, "清空", "取消"))
+                PlayerPrefs.DeleteAll();
         }
         
     }

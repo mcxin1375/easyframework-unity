@@ -116,6 +116,55 @@ namespace EasyFramework.Tests
         }
 
         [UnityTest]
+        public IEnumerator CloseOrDestroyDuringLoad_DiscardsLateObjectAndDoesNotReopen()
+        {
+            yield return null;
+            foreach (var action in new Action[]
+            {
+                () => _manager.Close<LoadingWindow>(),
+                () => _manager.CloseLayer(UILayer.HUD),
+                _manager.CloseAll,
+                () => _manager.Destroy<LoadingWindow>()
+            })
+            {
+                var opening = _manager.OpenAsync<LoadingWindow>();
+                var window = _manager.GetWindow<LoadingWindow>();
+                _windows.Add(window);
+                action();
+                Assert.That(_manager.IsOpen<LoadingWindow>(), Is.False);
+                var obj = new GameObject("LateWindow", typeof(RectTransform));
+                _objects.Add(obj);
+                window.Gate.SetResult(obj);
+                for (int frame = 0; frame < 120 && !opening.GetAwaiter().IsCompleted; frame++) yield return null;
+                Assert.That(opening.GetAwaiter().IsCompleted, Is.True);
+                Assert.That(opening.GetAwaiter().GetResult(), Is.Null);
+                Assert.That(window.IsOpen, Is.False);
+                Assert.That(window.Destroys, Is.EqualTo(1));
+                Assert.That(window.WindowObject, Is.Null);
+                Assert.That(_manager.GetWindow<LoadingWindow>(), Is.Null);
+                Assert.That(_manager.GetWindows(UILayer.HUD), Has.No.Member(window));
+                yield return null;
+                Assert.That(obj == null, Is.True);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RefreshFailureDoesNotDestroyTheClosedWindow()
+        {
+            yield return null;
+            var a = Open<WindowA>();
+            var b = Open<WindowB>();
+            Tick();
+            b.RefreshFailure = new InvalidOperationException("B refresh failed");
+            _manager.Close(a);
+            Assert.That(((QuietDebugger)FDebug.Debugger).LastException, Is.SameAs(b.RefreshFailure));
+            Assert.That(a.IsOpen, Is.False);
+            Assert.That(a.Destroys, Is.Zero);
+            Assert.That(_manager.GetWindow<WindowA>(), Is.SameAs(a));
+            Assert.That(b.IsOpen, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator TimeoutDestroyCallback_ReopenedTypeSurvivesTheOldClosedSnapshot()
         {
             yield return null;
@@ -337,7 +386,14 @@ namespace EasyFramework.Tests
             protected override void OnDestroy() { Destroys++; DestroyAction?.Invoke(); }
         }
         public sealed class WindowA : TestWindow { }
-        public sealed class WindowB : TestWindow { }
+        public sealed class WindowB : TestWindow
+        {
+            public Exception RefreshFailure;
+            protected override void OnRefresh()
+            {
+                if (RefreshFailure != null) throw RefreshFailure;
+            }
+        }
         public sealed class WindowC : TestWindow { }
         public sealed class LoadingWindow : TestWindow
         {

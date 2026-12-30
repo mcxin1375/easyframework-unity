@@ -4,6 +4,8 @@ DLCBuilder 将 AssetBundle 和 HybridCLRBuilder 输出整理成版本化 DLC，�
 
 ## 菜单与配置
 
+每次按设置构建都会重新发现 `IDLCBuilderExtension` 数据源。启用 HybridCLR 时请先构建对应平台的热更程序集，确保每个已启用的数据源目录均存在。
+
 配置：`Project Settings > EasyFramework Tools > DLCBuilder`。
 
 | 菜单 | 作用 |

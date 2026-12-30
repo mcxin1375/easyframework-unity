@@ -57,11 +57,16 @@ namespace EasyFramework
         public static async ETask<T[]> LoadAllAssetsAsyncEx<T>(this AssetBundle assetBundle) where T : Object
         {
             var assetBundleRequest = assetBundle.LoadAllAssetsAsync<T>();
-            if (assetBundleRequest == null) return null;
+            if (assetBundleRequest == null) return System.Array.Empty<T>();
             await assetBundleRequest;
 
-            if (assetBundleRequest.allAssets is T[] t) return t;
-            return null;
+            var assets = assetBundleRequest.allAssets;
+            if (assets == null || assets.Length == 0) return System.Array.Empty<T>();
+            if (assets is T[] typed) return typed;
+            // Unity 根据 T 筛选元素，返回的数组本身仍可能是 Object[]。
+            var result = new T[assets.Length];
+            for (int i = 0; i < assets.Length; i++) result[i] = (T)assets[i];
+            return result;
         }
         
     }

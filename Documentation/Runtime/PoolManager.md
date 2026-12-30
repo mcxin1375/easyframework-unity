@@ -28,6 +28,6 @@ sealed class PoolExample
 }
 ```
 
-只有从池中租出的对象才能按池生命周期归还。归还后不要继续操作对象，也不要在业务侧重复 `Destroy`。
+只有从池中租出的对象才能按池生命周期归还。归还后不要继续操作对象，也不要在业务侧重复 `Destroy`。预热时若 prefab 缺失，会记录资源名并停止本次预热。资源准备好后可再次调用 `CreatePool` 补足空闲实例。
 
 源码：[IPoolManager.cs](../../EasyFramework/Runtime/Manager/PoolManager/IPoolManager.cs)。

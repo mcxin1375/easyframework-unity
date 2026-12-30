@@ -64,10 +64,14 @@ flow.Destroy();
 
 例如，状态回调中等待 `F.SceneManager.EnterAsync<T>()` 时，场景进入异常会先传到状态回调，再由流程机记录；需要在状态中恢复时，可在该回调内捕获异常。
 
-`Destroy()` 同步取消当前令牌，将 `Status` 设为 `Destroyed`，清空当前状态、调用缓存状态的 `OnDestroy` 并清理缓存。它不会等待或调用当前状态的异步 `OnExitAsync`。一个销毁回调抛错时记录异常并继续处理其他状态；重复销毁直接返回。销毁后调用 `EnterAsync<T>` 时，`GetOrCreateState<T>` 返回 `null`，不会创建状态、设置参数或执行进入流程。
+`Destroy()` 同步取消当前令牌，将 `Status` 设为 `Destroyed`，清空当前状态、调用缓存状态的 `OnDestroy` 并清理缓存。它不会等待或调用当前状态的异步 `OnExitAsync`。取消令牌的回调或某个状态的销毁回调抛错时，记录异常并继续释放与清理其他状态；重复销毁直接返回。销毁后调用 `EnterAsync<T>` 时，`GetOrCreateState<T>` 返回 `null`，不会创建状态、设置参数或执行进入流程。
 
 同一轮的 `CancellationToken` 传给目标预进入、旧状态退出和目标进入回调。流程机在各异步回调返回后检查该令牌，防止被取消的流程继续切换或提交目标状态；业务回调内部需要自行检查令牌并决定如何处理。取消不会强制中断忽略令牌的异步操作，这类回调可能在新流程启动或 `OnDestroy` 后继续运行。若同一个缓存状态被重复进入，新参数也可能在上一轮回调结束前写入，业务需要根据本轮令牌处理。
 
 Loading 和场景加载属于业务流程。例如，可以在目标状态的 `OnPreEnterAsync` 中打开 Loading、等待一帧，在 `OnEnterAsync` 中加载场景并准备业务，再在业务就绪后关闭 Loading。使用窗口、资源等模块前须先完成框架初始化。
 
 源码：[FlowMachine.cs](../../EasyFramework/Runtime/Core/Flow/FlowMachine.cs)、[IFlowState.cs](../../EasyFramework/Runtime/Core/Flow/IFlowState.cs)、[FlowStatus.cs](../../EasyFramework/Runtime/Core/Flow/FlowStatus.cs)、[FlowState.cs](../../EasyFramework/Runtime/Core/Flow/FlowState.cs)。
+
+### 同步 FSM
+
+无需异步准备的同步状态使用 `FSM`。`FSM.CreateByAttribute<T>()` 在加载的程序集中只发现标记指定特性并实现 `FSM.IState` 的类型，不同特性的状态集合彼此独立。`Destroy()` 先退出活动状态以移除监听和 Tick，再逐个销毁状态。重复销毁不会重复退出。

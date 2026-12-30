@@ -37,12 +37,15 @@ namespace EasyFramework.Editor
             var settings = AssetBundleBuilderSettings.Instance;
             if ((settings.buildAssetBundleOptions & BuildAssetBundleOptions.DryRunBuild) != 0)
                 throw new BuildFailedException("DryRunBuild cannot publish AssetBundles. Use BuildManifestOnly instead.");
+            if ((settings.buildAssetBundleOptions & BuildAssetBundleOptions.AppendHashToAssetBundleName) != 0)
+                throw new BuildFailedException("Disable AppendHashToAssetBundleName. DLCBuilder hashes files and requires the original bundle names.");
 
             var stage = FileHelper.CreateTempPath(outputPath);
             CompatibilityAssetBundleManifest bundleManifest = null;
             AssetBundleBuildLayoutReport buildLayoutReport = null;
             try
             {
+                SVCCollectorPreprocessShaders.BeginBuild();
                 if (settings.createManifestFile) BuildManifestOnly();
                 bundleManifest = BuildAssetBundle(stage, settings.buildAssetBundleOptions, out buildLayoutReport);
                 var manifest = ConfigHelper.Load<AssetBundleManifest>($"{stage}/{AssetBundleManifest.FileName}");
@@ -55,14 +58,16 @@ namespace EasyFramework.Editor
                 try
                 {
                     SaveBuildLayoutReport(buildLayoutReport, BuildLayoutReportFileName);
+                    SVCCollectorPreprocessShaders.WriteReport();
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogWarning($"AssetBundleBuilder: 无法保存正式构建布局报告：{exception.Message}");
+                    Debug.LogWarning($"AssetBundleBuilder 无法保存构建报告。{exception.Message}");
                 }
             }
             finally
             {
+                SVCCollectorPreprocessShaders.EndBuild();
                 if (bundleManifest != null) UnityEngine.Object.DestroyImmediate(bundleManifest);
                 FileHelper.DeleteDirectoryOrFile(stage);
             }
@@ -100,10 +105,7 @@ namespace EasyFramework.Editor
 
                 foreach (var bundle in abManifest.abNames)
                 {
-                    var fileName = (buildOptions & BuildAssetBundleOptions.AppendHashToAssetBundleName) != 0
-                        ? $"{bundle}_{bundleManifest.GetAssetBundleHash(bundle)}"
-                        : bundle;
-                    var bundleFile = Path.Combine(outputPath, fileName);
+                    var bundleFile = Path.Combine(outputPath, bundle);
                     if (!File.Exists(bundleFile) || new FileInfo(bundleFile).Length == 0)
                         throw new BuildFailedException($"Built AssetBundle is missing or empty: {bundleFile}");
                     var deps = bundleManifest.GetAllDependencies(bundle);

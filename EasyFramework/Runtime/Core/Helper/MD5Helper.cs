@@ -26,7 +26,7 @@ namespace EasyFramework
 
         public static bool MD5FileEqual(string file1, string file2)
         {
-            if (!File.Exists(file1) || !File.Exists(file2)) return true;
+            if (!File.Exists(file1) || !File.Exists(file2)) return false;
             return MD5File(file1) == MD5File(file2);
         }
         

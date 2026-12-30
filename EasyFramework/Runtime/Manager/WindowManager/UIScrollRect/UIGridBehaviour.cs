@@ -63,6 +63,7 @@ namespace EasyFramework
         internal IUIScrollRectList UIScrollRectList { get; set; }
 
         private Vector2 _gridPos;
+        private Vector2 _viewportSize;
         
         private void Awake()
         {
@@ -71,9 +72,12 @@ namespace EasyFramework
 
         private void LateUpdate()
         {
-            if (UIScrollRectList == null) return;
-
-            if (TryUpdateItemIndex(UIScrollRectList.ItemNumber))
+            if (UIScrollRectList == null || !(transform.parent is RectTransform viewport)) return;
+            if (_viewportSize != viewport.rect.size)
+            {
+                UIScrollRectList.Refresh();
+            }
+            else if (TryUpdateItemIndex(UIScrollRectList.ItemNumber))
             {
                 UIScrollRectList.Refresh(false);
             }
@@ -81,12 +85,14 @@ namespace EasyFramework
 
         public void RefreshItemPos(int itemNumber, bool forceUpdate = true)
         {
+            if (!(transform.parent is RectTransform viewport)) return;
+            _viewportSize = viewport.rect.size;
+            _gridPos = rectTransform.anchoredPosition;
             if (itemNumber == 0)
             {
                 startIndex = 0;
                 endIndex = -1;
-                var parent = transform.parent as RectTransform;
-                rectTransform.sizeDelta = parent.rect.size;
+                rectTransform.sizeDelta = _viewportSize;
                 return;
             }
 

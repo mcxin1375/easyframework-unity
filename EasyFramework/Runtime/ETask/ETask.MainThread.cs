@@ -38,21 +38,20 @@ namespace EasyFramework
             public UnityThread()
             {
                 ThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-                
-                if (!UnityEngine.Application.isPlaying) return;
-                PlayerLoopUtility.Add(EUnityLoopTiming.Update, OnUnityUpdate);
-            }
-
-            private void OnUnityUpdate()
-            {
-                if (!UnityEngine.Application.isPlaying) return;
-                
-                // UnityEngine.Debug.Log("OnUnityUpdate");
-                ETask.Tick();
+#if !UNITY_EDITOR
+                if (UnityEngine.Application.isPlaying) InstallPlayerLoop();
+#endif
             }
         }
-#endif
 
+#if UNITY_EDITOR
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
+#endif
+        private static void InstallPlayerLoop()
+        {
+            PlayerLoopUtility.Add(EUnityLoopTiming.Update, Tick);
+        }
+#endif
 
         class ETaskThread : IThread
         {

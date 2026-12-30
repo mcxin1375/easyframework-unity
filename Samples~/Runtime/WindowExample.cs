@@ -36,7 +36,7 @@ namespace EasyFramework.Samples.Modules
         public Image StatusImage;
         public int UpdateCount { get; private set; }
 
-        protected override void OnLoadObject()
+        protected override void OnWindowLoaded()
         {
             if (StatusText != null) StatusText.text = "Ready";
             if (StatusImage != null) StatusImage.color = Color.green;

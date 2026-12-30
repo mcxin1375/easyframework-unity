@@ -186,6 +186,7 @@ namespace EasyFramework
 
     public readonly partial struct ETask
     {
+        /// <summary>消费原任务并返回可重复等待的结果。后续只使用返回的共享任务。</summary>
         public SharedETask Preserve()
         {
             var source = new SharedETaskSource<bool>();
@@ -219,6 +220,7 @@ namespace EasyFramework
 
     public readonly partial struct ETask<T>
     {
+        /// <summary>消费原任务并缓存结果或异常，可由多个调用者分别等待。</summary>
         public SharedETask<T> Preserve() => ETask.PreserveShared(this);
     }
 }

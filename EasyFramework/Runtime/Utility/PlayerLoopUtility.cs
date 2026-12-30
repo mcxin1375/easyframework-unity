@@ -69,15 +69,13 @@ namespace EasyFramework
             {
                 if (playerLoop.subSystemList[i].type == playerLoopType)
                 {
-                    var newSubSystems = new PlayerLoopSystem[playerLoop.subSystemList[i].subSystemList.Length + 1];
+                    var systems = playerLoop.subSystemList[i].subSystemList;
+                    foreach (var system in systems)
+                        if (system.type == addSystem.type && system.updateDelegate == addSystem.updateDelegate) return;
+
+                    var newSubSystems = new PlayerLoopSystem[systems.Length + 1];
                     newSubSystems[0] = addSystem;
-                    Array.Copy(
-                        playerLoop.subSystemList[i].subSystemList, 
-                        0, 
-                        newSubSystems, 
-                        1, 
-                        playerLoop.subSystemList[i].subSystemList.Length
-                    );
+                    Array.Copy(systems, 0, newSubSystems, 1, systems.Length);
 
                     playerLoop.subSystemList[i].subSystemList = newSubSystems;
                     PlayerLoop.SetPlayerLoop(playerLoop);

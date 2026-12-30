@@ -190,6 +190,20 @@ namespace EasyFramework.Tests
         }
 
         [Test]
+        public void CorruptWorkbook_DoesNotPublishPartialData()
+        {
+            File.WriteAllText(Path.Combine(_input, "broken.xlsx"), "invalid workbook");
+            var code = Path.Combine(_code, "Table.Loader.g.cs");
+            var data = Path.Combine(_data, "ConfigData.bytes");
+            File.WriteAllText(code, "old code");
+            File.WriteAllText(data, "old data");
+            var error = Assert.Throws<InvalidOperationException>(() => ExcelImporterUtility.Import(ExcelImporterSettings.Instance));
+            Assert.That(error.Message, Does.Contain("broken.xlsx"));
+            Assert.That(File.ReadAllText(code), Is.EqualTo("old code"));
+            Assert.That(File.ReadAllText(data), Is.EqualTo("old data"));
+        }
+
+        [Test]
         public void OverlappingDirectories_AreRejected()
         {
             var config = JsonUtility.FromJson<ExportConfig>(File.ReadAllText(_configPath));

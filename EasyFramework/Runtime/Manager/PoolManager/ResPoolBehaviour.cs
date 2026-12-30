@@ -72,6 +72,7 @@ namespace EasyFramework
             for (int i = transform.childCount; i < objCount; i++)
             {
                 GameObject go = CreateNew(transform);
+                if (go == null) return;
                 go.SetActive(false);
             }
         }

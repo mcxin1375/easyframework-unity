@@ -4,7 +4,7 @@ F.ResLoader 的静态类型是 IResLoader。Player 使用 AssetBundleLoader；Ed
 
 Editor 中 `F` 通过反射直接创建 `EasyFramework.Editor` 程序集的 `AssetBundleLoaderEditor`。资源索引在首次查询资源时按当前打包配置创建并缓存，避免静态初始化时提前扫描资源。关闭 `resLoaderEditorMode` 后，Editor 和 Player 一样使用 AssetBundleLoader。
 
-AssetBundleLoader 初始化直接清空并填充内部 _abDict，不额外分配 bundles 字典，也不复制第二遍；全部条目成功后才设置 Manifest。Manifest 无效会向上传播异常，中途失败可能留下部分条目，下次初始化重新清空并填充，不承诺失败回滚。初始化状态及自动重试规则见 [F 总览](F.md)。
+初始化先根据 DLC 清单解析整份 Bundle 索引，验证每个包的物理文件名和依赖，再一次性启用新索引。缺少条目或依赖会使初始化失败。热更版本切换的规则见 [DLCManager](DLCManager.md)，重试方式见 [F 总览](F.md)。
 
 ## 资源加载
 
@@ -34,7 +34,9 @@ var lower = await F.ResLoader.LoadAssetAsync<Texture2D>("Res_aa");
 var texture = await F.ResLoader.LoadAssetAsync<Texture2D>("textures", "Texture1", request: this);
 ```
 
-完全同名的资源全部保留。按资源地址加载会返回其中一个，可用 `LoadAllAssets<T>` 获取包内所有同类型资源。重打包后，原来传入完整资源路径的同名资源加载调用需改用资源地址或批量加载。
+完全同名的资源全部保留。按资源地址加载会返回其中一个，可用 `LoadAllAssets<T>` 或 `LoadAllAssetsAsync<T>` 获取包内所有同类型资源。同步和异步批量接口未找到匹配资源时均返回空数组。重打包后，原来传入完整资源路径的同名资源加载调用需改用资源地址或批量加载。
+
+热更模式下同步加载要求文件已在本地。异步加载先下载资源和依赖，再登记和持有 Bundle 请求，等待下载的时间不占用请求的缓存期限。已驻留的 Bundle 可直接复用，避免重复读取并校验整个文件。`IResLoader.IsLoading` 查询 Unity 的 Bundle 加载阶段，完整流程请等待返回的任务。
 
 指定 Bundle 加载后按相同的 `abName` 释放，示例对应 `F.ResLoader.Unload("textures", this)`。资源不存在时 CreateObjAsync 会记录错误并返回 null。
 

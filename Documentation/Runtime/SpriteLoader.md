@@ -10,6 +10,8 @@
 | `UnloadSpriteAtlas(string atlasName)` | 卸载指定 Atlas |
 | `UnloadAllSpriteAtlas()` | 卸载全部 Atlas |
 
-返回的 Unity 对象依赖资源加载器的持有关系。使用完成后按 Atlas 粒度释放，不要在卸载后继续保存并使用 Sprite 引用。
+单参数 `LoadSprite("Items_Sword_01")` 使用第一个下划线前的 `Items` 作为图集名，缺少前缀时返回 null。图集名含下划线时请显式传入图集名与 Sprite 名。
+
+加载器持有图集。每次 `LoadSprite` 返回的 Sprite 是 Unity 创建的副本，使用结束后由调用方先解除 UI 引用并调用 `Object.Destroy(sprite)`，随后按图集释放。不要直接销毁加载器缓存的 SpriteAtlas。
 
 源码：[ISpriteLoader.cs](../../EasyFramework/Runtime/Manager/SpriteLoader/ISpriteLoader.cs)。

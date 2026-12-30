@@ -11,6 +11,52 @@ namespace EasyFramework.Tests
     {
         private static readonly MethodInfo TickMethod = typeof(ETask).GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic);
 
+        private sealed class CompletedObject : IObjectTask
+        {
+            public bool IsCompleted => true;
+        }
+
+        [UnityTest]
+        public IEnumerator CompletedWaitObject_DropsItsReferenceWhenRecycled()
+        {
+            var task = ETask.WaitObject(new CompletedObject());
+            const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var source = typeof(ETask).GetField("_source", fields).GetValue(task);
+            yield return null;
+            yield return null;
+            task.GetAwaiter().GetResult();
+            yield return null;
+            yield return null;
+            Assert.That(source.GetType().GetField("_objectTask", fields).GetValue(source), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator RequestRetriesWhileGameTimeIsPaused()
+        {
+            var settings = F.Settings;
+            int retries = settings.maxRetryCount;
+            int delay = settings.retryDelayMs;
+            float previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                settings.maxRetryCount = 2;
+                settings.retryDelayMs = 20;
+                string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N"));
+                var task = ETask.UnityWebRequest(new System.Uri(path).AbsoluteUri);
+                float deadline = Time.realtimeSinceStartup + 5;
+                while (!task.GetAwaiter().IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(task.GetAwaiter().IsCompleted, Is.True);
+                Assert.That(task.GetAwaiter().GetResult().result, Is.Not.EqualTo(UnityEngine.Networking.UnityWebRequest.Result.Success));
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+                settings.maxRetryCount = retries;
+                settings.retryDelayMs = delay;
+            }
+        }
+
         [UnityTest]
         public IEnumerator DelayClockTypes_RespectTimeScale()
         {

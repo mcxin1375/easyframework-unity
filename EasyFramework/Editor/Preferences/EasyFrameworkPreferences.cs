@@ -81,18 +81,15 @@ namespace EasyFramework.Editor
             }
         }
 
-        public static string AssetsDataPath => s_Settings.AssetsDataPath;
+        // ToolBase caches both roots and the version loaded from them for the current script domain.
+        public static string AssetsDataPath { get; } = s_Settings.AssetsDataPath;
         public static string AssetsDataDLCPath => s_Settings.AssetsDataDLCPath;
         public static string AssetsDataResourcesPath => s_Settings.AssetsDataResourcesPath;
         
         public static string LanAddress => s_Settings.LanAddress;
         public static string ServerUrl => s_Settings.ServerUrl;
 
-        public static string ProjectDataPath
-        {
-            get => s_Settings.ProjectDataPath;
-            internal set => CompareAndSet(ref s_Settings.ProjectDataPath, value);
-        }
+        public static string ProjectDataPath { get; } = s_Settings.ProjectDataPath;
 
         public static string ProjectName
         {
@@ -120,8 +117,13 @@ namespace EasyFramework.Editor
         static void DrawProperties()
         {
             s_Settings.ProjectName = EditorGUILayout.TextField("ProjectName", s_Settings.ProjectName);
-            s_Settings.ProjectDataPath = EditorGUILayout.TextField("ProjectDataPath", s_Settings.ProjectDataPath);
-            s_Settings.AssetsDataPath = EditorGUILayout.TextField("AssetsDataPath", s_Settings.AssetsDataPath);
+            s_Settings.ProjectDataPath = EditorGUILayout.DelayedTextField("ProjectDataPath", s_Settings.ProjectDataPath);
+            s_Settings.AssetsDataPath = EditorGUILayout.DelayedTextField("AssetsDataPath", s_Settings.AssetsDataPath);
+            if (s_Settings.ProjectDataPath != ProjectDataPath || s_Settings.AssetsDataPath != AssetsDataPath)
+            {
+                EditorGUILayout.HelpBox("工具根目录将在下一次脚本重载后统一生效。", MessageType.Info);
+                if (GUILayout.Button("重载脚本并应用工具目录")) EditorUtility.RequestScriptReload();
+            }
             
             s_Settings.AssetsDataDLCPath = EditorGUILayout.TextField("AssetsDataDLCPath", s_Settings.AssetsDataDLCPath);
             s_Settings.AssetsDataResourcesPath = EditorGUILayout.TextField("AssetsDataResourcesPath", s_Settings.AssetsDataResourcesPath);

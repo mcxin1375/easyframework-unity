@@ -21,6 +21,13 @@ namespace EasyFramework
             UnitySceneManager.activeSceneChanged += OnActiveSceneChanged;
         }
 
+        protected override void OnDestroy()
+        {
+            UnitySceneManager.sceneLoaded -= OnSceneLoaded;
+            UnitySceneManager.sceneUnloaded -= OnSceneUnloaded;
+            UnitySceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        }
+
         public void LoadScene(string sceneName, LoadSceneMode mode = LoadSceneMode.Single, bool activateOnLoad = true)
         {
             if (!_sceneDict.TryGetValue(sceneName, out var info))
@@ -50,7 +57,7 @@ namespace EasyFramework
         }
         public async ETask UnloadAllSceneAsync()
         {
-            foreach (var info in _sceneDict.Values) await info.UnloadAsync();
+            foreach (var info in new List<SceneInfo>(_sceneDict.Values)) await info.UnloadAsync();
         }
         public float GetLoadProgress(string sceneName)
         {
@@ -99,12 +106,6 @@ namespace EasyFramework
             var sceneName = scene.name;
 #if UNITY_EDITOR
             sceneName = Path.GetFileName(sceneName);
-            
-            // Reset assetBundle shader
-            if (F.ResLoader is AssetBundleLoader)
-            {
-                // AssetBundleHelper.ResetShaderEditorOnly(scene);
-            }
 #endif
             
             if (_sceneDict.TryGetValue(sceneName, out var info)) info.OnLoaded(scene, mode);

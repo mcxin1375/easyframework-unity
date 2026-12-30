@@ -4,6 +4,8 @@
 
 ## 菜单与配置
 
+每次构建前刷新 `IPlayerBuilderHandler` 和 `IPlayerBuilderReport`，同一会话中新建或修改排序后下一次执行即可生效。单独发布 Player 不会生成 AB 或 DLC。需要连同资源构建时，请使用 [CIBuilder](CIBuilder.md)。
+
 - `EasyFramework/Tools/PlayerBuilder - Execute`：构建 Player。
 - `EasyFramework/Tools/PlayerBuilder - Export Android Project`：导出 Android Gradle 工程；只在当前 Build Target 为 Android 时可用。
 - `Project Settings > EasyFramework Tools > PlayerBuilder`：配置框架构建选项。

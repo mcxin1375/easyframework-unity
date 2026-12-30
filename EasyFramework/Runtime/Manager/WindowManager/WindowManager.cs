@@ -158,22 +158,10 @@ namespace EasyFramework
 
         public void CloseLayer(UILayer uiLayer)
         {
-            _windowTempList.Clear();
-            foreach (var kv in _uiLayerWindowDict)
-            {
-                if ((kv.Key & uiLayer) > 0) _windowTempList.AddRange(kv.Value.WindowList);
-            }
-            foreach (var window in _windowTempList.ToArray()) CloseWindow(window, false);
-            _windowTempList.Clear();
+            foreach (var window in GetWindows(uiLayer)) CloseWindow(window, false);
         }
 
-        public void CloseAll()
-        {
-            _windowTempList.Clear();
-            foreach (var kv in _uiLayerWindowDict) _windowTempList.AddRange(kv.Value.WindowList);
-            foreach (var window in _windowTempList.ToArray()) CloseWindow(window, false);
-            _windowTempList.Clear();
-        }
+        public void CloseAll() => CloseLayer(UILayer.All);
 
         public void Destroy(IWindow window) => DestroyWindow(window);
         public void Destroy<T>() where T : class, IWindow, new() => DestroyWindow(GetWindow<T>());
@@ -183,7 +171,8 @@ namespace EasyFramework
             foreach (var window in _updateList)
             {
                 if (!_windowLayerDict.ContainsKey(window) || window.IsLoading) continue;
-                window.Refresh();
+                try { window.Refresh(); }
+                catch (Exception exception) { FDebug.LogException(exception); }
             }
         }
         public T GetWindow<T>() where T : class, IWindow => GetWindow(typeof(T)) as T;
@@ -195,7 +184,9 @@ namespace EasyFramework
             {
                 if ((kv.Key & uiLayer) > 0) _windowTempList.AddRange(kv.Value.WindowList);
             }
-            return _windowTempList.ToArray();
+            var snapshot = _windowTempList.ToArray();
+            _windowTempList.Clear();
+            return snapshot;
         }
 
         public UILayerBehaviour GetLayerData(UILayer uiLayer) => UIRootBehaviour.GetLayerData(uiLayer);
@@ -281,6 +272,12 @@ namespace EasyFramework
                 {
                     windowLayerInfo.Add(window);
                     await window.PreLoadAsync(windowLayerInfo.LayerBehaviour);
+                    // Close / Destroy can remove a loading window before the asset is ready.
+                    if (!_windowLayerDict.ContainsKey(window))
+                    {
+                        DestroyWindow(window);
+                        return null;
+                    }
                     parameters?.ApplyTo();
                     window.Open(windowLayerInfo.LayerBehaviour);
                     return window;
@@ -307,17 +304,14 @@ namespace EasyFramework
 
             RemoveWindow(window);
 
-            try
-            {
-                window.Close();
-
-                if (refreshAll) RefreshAllWindow();
-            }
+            try { window.Close(); }
             catch (Exception e)
             {
                 FDebug.LogException(e);
                 DestroyWindow(window);
+                return;
             }
+            if (refreshAll) RefreshAllWindow();
         }
 
         private void RemoveWindow(IWindow window)

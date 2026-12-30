@@ -34,7 +34,7 @@ namespace EasyFramework
             {
                 UnityHelper.AutoSetComponents(this, gameObject);
             }
-            catch (Exception e)
+            catch (Exception)
             {
             }
         }

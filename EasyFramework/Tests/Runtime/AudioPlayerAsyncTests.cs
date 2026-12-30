@@ -42,6 +42,30 @@ namespace EasyFramework.Tests
         }
 
         [Test]
+        public void ExistingListenerIsReusedAndItsLifetimeRemainsWithTheScene()
+        {
+            var player = (AudioPlayer)_player;
+            var original = player.AudioListener;
+            var camera = new GameObject("ListenerOwner");
+            try
+            {
+                original.enabled = false;
+                var sceneListener = camera.AddComponent<AudioListener>();
+                player.RefreshListener();
+                Assert.That(player.AudioListener, Is.SameAs(sceneListener));
+                Assert.That(sceneListener.enabled, Is.True);
+                Assert.That(original.enabled, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(camera);
+                original.enabled = true;
+                player.RefreshListener();
+            }
+            Assert.That(player.AudioListener, Is.SameAs(original));
+        }
+
+        [Test]
         public void PlayAsync_WaitsForAsyncLoadAndUsesCurrentChannelSettings()
         {
             var loader = new FakeResLoader();

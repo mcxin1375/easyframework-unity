@@ -72,7 +72,13 @@ AB、DLC、HybridCLR 的暂存、校验、替换及清理由各自 BuilderUtilit
 
 ## 路径属性
 
+Windows、Android、iOS、WebGL、macOS、Linux、tvOS、WSA 的目录名分别为 `Windows`、`Android`、`IOS`、`WebGL`、`MacOS`、`Linux`、`TvOS`、`WSA`。旧版曾使用 `Unknown` 的平台需重新构建，避免复用其他平台的产物和版本记录。未映射的编辑器目标按 Unity BuildTarget 名称隔离。
+
+编辑器不再提供清空当前用户全部 EditorPrefs 的菜单。清空当前项目 PlayerPrefs 或持久化目录前需在弹窗中确认。编辑器 UI Toolkit 扩展退出时先移除监听、关闭，再释放扩展。
+
 路径由 `EasyFrameworkPreferences` 和当前平台生成，工具类型名会作为目录名的一部分：
+
+同一脚本域内，已有工具与新建工具始终使用相同的工程根目录和资源根目录。修改 Preferences 中的 `ProjectDataPath` 或 `AssetsDataPath` 后，可选择“重载脚本并应用工具目录”，也可等待下次脚本重载。切换后从新目录加载对应版本信息。
 
 | 属性 | 用途 |
 | --- | --- |

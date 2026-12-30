@@ -45,42 +45,54 @@ namespace EasyFramework
 
 #if UNITY_EDITOR
         private static IResLoader _editorResLoader;
-#endif
-        
-        private enum EState
-        {
-            None,
-            Initializing,
-            Initialized,
-            Exception,
-        }
-        private static EState _state;
+        internal static event Action ResetPlayState;
 
+        // 关闭 Domain Reload 后编辑器会沿用上一次的静态变量，但旧场景和 PlayerLoop 已销毁。
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void BeginPlay()
+        {
+            _editorResLoader = null;
+            _initialization = null;
+            EasyFramework.SceneManager.DestroyInstance();
+            EasyFramework.WindowManager.DestroyInstance();
+            EasyFramework.InputManager.DestroyInstance();
+            EasyFramework.SceneLoader.DestroyInstance();
+            EasyFramework.SpriteLoader.DestroyInstance();
+            EasyFramework.ShaderLoader.DestroyInstance();
+            EasyFramework.PoolManager.DestroyInstance();
+            EasyFramework.DLCManager.DestroyInstance();
+            DLCUpdater.DestroyInstance();
+            AssetBundleLoader.DestroyInstance();
+            ResetPlayState?.Invoke();
+        }
+#endif
+
+        private static SharedETask? _initialization;
+
+        /// <summary>在 Unity 主线程初始化 DLC 和资源清单，完成后再进入业务流程。</summary>
+        /// <remarks>并发调用共享同一轮结果。失败向所有调用者抛出原异常，下一次调用可重试。</remarks>
         public static async ETask InitializeAsync()
         {
-            switch (_state)
+            if (_initialization is { } current)
             {
-                case EState.None:
-                case EState.Exception:
-                    _state = EState.Initializing;
-                    try
-                    {
-                        await EasyFramework.DLCManager.Instance.InitializeAsync();
-                        await EasyFramework.AssetBundleLoader.Instance.InitializeAsync();
-                        _state = EState.Initialized;
-                    }
-                    catch (Exception exception)
-                    {
-                        FDebug.LogException(exception);
-                        _state = EState.Exception;
-                        throw;
-                    }
+                await current;
+                return;
+            }
 
-                    break;
-                case EState.Initializing:
-                    await ETask.WaitUntil(() => _state != EState.Initializing);
-                    if (_state == EState.Exception) throw new Exception($"F.InitializeAsync Error!");
-                    break;
+            var completion = new ETaskCompletionSource();
+            _initialization = completion.Task.Preserve();
+            try
+            {
+                await EasyFramework.DLCManager.Instance.InitializeAsync();
+                await AssetBundleLoader.Instance.InitializeAsync();
+                completion.SetResult();
+            }
+            catch (Exception error)
+            {
+                _initialization = null;
+                completion.SetException(error);
+                FDebug.LogException(error);
+                throw;
             }
         }
 

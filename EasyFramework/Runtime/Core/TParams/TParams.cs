@@ -1,10 +1,14 @@
 
 namespace EasyFramework
 {
+    /// <summary>将调用时的参数保存至实际执行时。成功、拒绝和异常路径都应归还一次。</summary>
     public interface ITParamsObject
     {
+        /// <summary>将参数应用到租用时绑定的目标。没有绑定目标时不做操作。</summary>
         void ApplyTo();
+        /// <summary>应用到指定目标。类型不匹配时返回 false，目标设置参数时的异常向外传播。</summary>
         bool TryApplyTo(ITParams target);
+        /// <summary>清空目标和参数并归还对象池。归还后不可再次访问。</summary>
         void Return();
     }
 

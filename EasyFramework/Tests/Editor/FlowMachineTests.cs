@@ -402,6 +402,22 @@ namespace EasyFramework.Tests
         }
 
         [Test]
+        public void Destroy_CleansUpAfterCancellationCallbackThrows()
+        {
+            var flow = new FlowMachine();
+            Consume(flow.EnterAsync<FirstState>());
+            _firstEnterToken.Register(() => throw new InvalidOperationException("cancel callback"));
+
+            flow.Destroy();
+
+            Assert.That(_debugger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(_debugger.Exceptions[0], Is.TypeOf<AggregateException>());
+            Assert.That(flow.CurrentState, Is.Null);
+            Assert.That(flow.GetState<FirstState>(), Is.Null);
+            Assert.That(_calls, Does.Contain("first.destroy"));
+        }
+
+        [Test]
         public void Destroy_LogsFailureAndContinuesDestroyingOtherStates()
         {
             var flow = new FlowMachine();

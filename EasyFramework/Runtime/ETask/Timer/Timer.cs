@@ -12,6 +12,7 @@ namespace EasyFramework
 {
     public interface ITimerObject
     {
+        /// <summary>返回 false 后计时器在下一次检查时移除。未实现时需主动移除。</summary>
         bool Alive => true;
     }
 
@@ -23,7 +24,7 @@ namespace EasyFramework
 
         public void Dispose()
         {
-            _timerDict.Clear();
+            foreach (var token in _timerDict.Keys) Remove(token);
             _updateList.Clear();
         }
 
@@ -38,92 +39,74 @@ namespace EasyFramework
 
             foreach (var guid in _updateList)
             {
-                if (_timerDict.TryGetValue(guid, out var task)) task.Tick();
+                if (!_timerDict.TryGetValue(guid, out var task)) continue;
+                try
+                {
+                    if (task.Tick()) continue;
+                }
+                catch (Exception e) { FDebug.LogError(e); }
+                // 回调可以移除自己并复用同一对象，始终只移除快照里的原令牌。
+                Remove(guid);
             }
         }
 
+        /// <summary>按游戏时钟等待 interval 秒，调用一次并移除。</summary>
         public Guid Add(float interval, Action action, ITimerObject obj = null)
-        {
-            _needRefresh = true;
-            var task = TimerTask.Create(this, interval, action, obj);
-            _timerDict[task.Token] = task;
-            
-            FDebug.Log($"Timer.Add(interval: {interval}, action: {action}), obj: {obj}) Guid: {task.Token}");
-            return task.Token;
-        }
+            => Add(TimerTask.Create(interval, action, null, obj));
 
+        /// <summary>每隔 interval 秒调用一次，返回 true 继续，false 停止。</summary>
         public Guid Add(float interval, Func<bool> func, ITimerObject obj = null)
+            => Add(TimerTask.Create(interval, null, func, obj));
+
+        private Guid Add(TimerTask task)
         {
-            _needRefresh = true;
-            var task = TimerTask.Create(this, interval, func, obj);
             _timerDict[task.Token] = task;
-            
-            FDebug.Log($"Timer.Add(interval: {interval}, func: {func}), obj: {obj}) Guid: {task.Token}");
+            _needRefresh = true;
             return task.Token;
         }
 
         public void Remove(Guid guid)
         {
-            FDebug.Log($"Timer.Remove(guid: {guid})");
-            
+            if (!_timerDict.TryRemove(guid, out var task)) return;
             _needRefresh = true;
-            if (_timerDict.TryRemove(guid, out var timerData)) timerData.Return();
+            task.Return();
         }
 
         sealed class TimerTask
         {
             public Guid Token;
-            private Timer _timer;
             private float _interval;
             private float _triggerTime;
             private ITimerObject _timerObject;
             private Action _action;
             private Func<bool> _delegate;
 
-            public void Tick()
+            public bool Tick()
             {
-                if (_timerObject is { Alive: false })
+                if (_timerObject is { Alive: false }) return false;
+                if (ETask.Time < _triggerTime) return true;
+                if (_delegate != null)
                 {
-                    _timer.Remove(Token);
-                    return;
+                    _triggerTime += _interval;
+                    return _delegate();
                 }
 
-                if (ETask.Time < _triggerTime) return;
-
-                try
-                {
-                    if (_delegate != null)
-                    {
-                        if (_delegate())
-                        {
-                            _triggerTime += _interval;
-                            return;
-                        }
-                    }
-                    _action?.Invoke();
-                    _timer.Remove(Token);
-                }
-                catch (Exception e)
-                {
-                    FDebug.LogError(e.ToString());
-                    
-                    _timer.Remove(Token);
-                }
+                _action?.Invoke();
+                return false;
             }
 
             public void Return()
             {
+                _timerObject = null;
+                _action = null;
+                _delegate = null;
                 ObjectPool<TimerTask>.Shared.Return(this);
             }
 
-            public static TimerTask Create(Timer timer, float interval, Action action, ITimerObject timerObject) => Create(timer, interval, action, null, timerObject);
-            public static TimerTask Create(Timer timer, float interval, Func<bool> del, ITimerObject timerObject) => Create(timer, interval, null, del, timerObject);
-
-            private static TimerTask Create(Timer timer, float interval, Action action, Func<bool> del, ITimerObject timerObject)
+            public static TimerTask Create(float interval, Action action, Func<bool> del, ITimerObject timerObject)
             {
                 var source = ObjectPool<TimerTask>.Shared.Rent();
                 source.Token = Guid.NewGuid();
-                source._timer = timer;
                 source._interval = interval;
                 source._triggerTime = ETask.Time + interval;
                 source._action = action;

@@ -146,7 +146,14 @@ namespace EasyFramework
                     FDebug.LogException(e);
                 }
                 finally { IsLoading = false; }
-                
+
+                if (!Alive)
+                {
+                    if (WindowObject != null) Object.Destroy(WindowObject);
+                    WindowObject = null;
+                    return;
+                }
+
                 if (WindowObject == null)
                     throw new ArgumentNullException($"Window object is null. Type: {Type.Name}");
                 
@@ -156,17 +163,21 @@ namespace EasyFramework
 
         void IWindow.Close()
         {
-            if (!IsOpen) return;
-            IsOpen = false;
-            _closedTime = Time.time;
+            try
+            {
+                if (!IsOpen) return;
+                IsOpen = false;
+                _closedTime = Time.time;
 
-            OnRemoveListeners();
-            if (_componentList.Count > 0) foreach (var ex in _componentList) ex.OnRemoveListeners();
+                OnRemoveListeners();
+                if (_componentList.Count > 0) foreach (var ex in _componentList) ex.OnRemoveListeners();
 
-            OnClose();
-            if (_componentList.Count > 0) foreach (var ex in _componentList) ex.OnClose();
-            
-            if (WindowObject) WindowObject.SetActive(false);
+                OnClose();
+                if (_componentList.Count > 0) foreach (var ex in _componentList) ex.OnClose();
+
+                if (WindowObject) WindowObject.SetActive(false);
+            }
+            finally { (this as IWindowAwaiter)?.CancelWait(); }
         }
         public void SetActive(bool value)
         {
@@ -232,7 +243,7 @@ namespace EasyFramework
         protected virtual void OnButtonClick(Button btn) { }
         protected virtual void OnUpdate() { }
 
-        protected virtual GameObject CreateWindowObject(Transform parent) => F.ResLoader.CreateObj(Type.Name, parent);
+        protected virtual GameObject CreateWindowObject(Transform parent) => F.ResLoader.CreateObj(Type.Name, parent, this);
         protected virtual ETask<GameObject> CreateWindowObjectAsync(Transform parent) => F.ResLoader.CreateObjAsync(Type.Name, parent, this);
     }
 }

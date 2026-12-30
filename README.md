@@ -35,7 +35,7 @@ var texture = await F.ResLoader.LoadAssetAsync<Texture2D>("Textures", "Texture1"
 EasyFramework/Tools/PlayerBuilder - Execute
 ```
 
-PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，或用 CIBuilder 编排各工具。AssetBuilder 的扩展会执行 AssetBundleBuilder 和 DLCBuilder，CIBuilder 同时启用这些单独步骤时可能重复构建。[了解 PlayerBuilder](Documentation/Editor/PlayerBuilder.md)
+PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，或用 CIBuilder 编排各工具。AssetBuilder 的扩展会执行 AssetBundleBuilder 和 DLCBuilder，CIBuilder 会合并重复勾选的 AB 和 DLC 构建步骤。[了解 PlayerBuilder](Documentation/Editor/PlayerBuilder.md)
 
 ### 业务、界面与基础模块
 

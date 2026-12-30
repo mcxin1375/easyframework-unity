@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
@@ -279,26 +278,23 @@ namespace EasyFramework.Tests
         [UnityTest]
         public IEnumerator Initialization_WaitersObserveFailureAndLaterCallRetries()
         {
-            var stateField = typeof(F).GetField("_state", BindingFlags.Static | BindingFlags.NonPublic);
+            var stateField = typeof(F).GetField("_initialization", BindingFlags.Static | BindingFlags.NonPublic);
             var oldState = stateField.GetValue(null);
             var settings = F.Settings;
             var editorMode = settings.resLoaderEditorMode;
             var loaderMode = settings.resLoaderMode;
             var pathProperty = typeof(EasyFrameworkSettings).GetProperty(nameof(EasyFrameworkSettings.StreamingAssetsDLCPath));
             var oldPath = settings.StreamingAssetsDLCPath;
-            var debugLevel = FDebug.DebugLevel;
             var directory = Path.Combine(Application.temporaryCachePath, "Initialization-" + Guid.NewGuid().ToString("N"));
             var manifest = Path.Combine(directory, DLCVersionInfo.FileName);
             Directory.CreateDirectory(directory);
             File.WriteAllText(manifest, "{}");
             try
             {
-                stateField.SetValue(null, Enum.Parse(stateField.FieldType, "None"));
+                stateField.SetValue(null, null);
                 settings.resLoaderEditorMode = false;
                 settings.resLoaderMode = EResLoaderMode.StreamingAssets;
                 pathProperty.SetValue(settings, new Uri(directory + Path.DirectorySeparatorChar).AbsoluteUri.TrimEnd('/'));
-                LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: DLC manifest initialization failed\\."));
-                LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: DLC manifest initialization failed\\."));
 
                 var operation = F.InitializeAsync();
                 var a = F.InitializeAsync();
@@ -307,15 +303,16 @@ namespace EasyFramework.Tests
                 Assert.That(a.GetAwaiter().IsCompleted, Is.False);
                 Assert.That(b.GetAwaiter().IsCompleted, Is.False);
                 yield return Wait(() => operation.GetAwaiter().IsCompleted && a.GetAwaiter().IsCompleted && b.GetAwaiter().IsCompleted);
-                Assert.That(Assert.Throws<InvalidOperationException>(() => operation.GetAwaiter().GetResult()).Message,
-                    Is.EqualTo("DLC manifest initialization failed."));
-                Assert.That(Assert.Throws<Exception>(() => a.GetAwaiter().GetResult()).Message, Is.EqualTo("F.InitializeAsync Error!"));
-                Assert.That(Assert.Throws<Exception>(() => b.GetAwaiter().GetResult()).Message, Is.EqualTo("F.InitializeAsync Error!"));
-                Assert.That(stateField.GetValue(null).ToString(), Is.EqualTo("Exception"));
+                var failure = Assert.Throws<InvalidOperationException>(() => operation.GetAwaiter().GetResult());
+                Assert.That(failure.Message, Is.EqualTo("DLC manifest initialization failed."));
+                Assert.That(Assert.Throws<InvalidOperationException>(() => a.GetAwaiter().GetResult()), Is.SameAs(failure));
+                Assert.That(Assert.Throws<InvalidOperationException>(() => b.GetAwaiter().GetResult()), Is.SameAs(failure));
+                var debugger = (QuietDebugger)FDebug.Debugger;
+                Assert.That(debugger.LastException, Is.SameAs(failure));
+                Assert.That(debugger.ExceptionCount, Is.EqualTo(1));
 
                 settings.resLoaderEditorMode = true;
                 F.InitializeAsync().GetAwaiter().GetResult();
-                Assert.That(stateField.GetValue(null).ToString(), Is.EqualTo("Initialized"));
                 settings.resLoaderEditorMode = false;
                 F.InitializeAsync().GetAwaiter().GetResult();
             }
@@ -325,7 +322,6 @@ namespace EasyFramework.Tests
                 settings.resLoaderEditorMode = editorMode;
                 settings.resLoaderMode = loaderMode;
                 pathProperty.SetValue(settings, oldPath);
-                FDebug.DebugLevel = debugLevel;
                 File.Delete(manifest);
                 Directory.Delete(directory);
             }
@@ -334,16 +330,17 @@ namespace EasyFramework.Tests
         [UnityTest]
         public IEnumerator Initialization_ConcurrentWaitersCompleteIndependently()
         {
-            var stateField = typeof(F).GetField("_state", BindingFlags.Static | BindingFlags.NonPublic);
+            var stateField = typeof(F).GetField("_initialization", BindingFlags.Static | BindingFlags.NonPublic);
             var oldState = stateField.GetValue(null);
-            stateField.SetValue(null, Enum.Parse(stateField.FieldType, "Initializing"));
+            var gate = new ETaskCompletionSource();
+            stateField.SetValue(null, gate.Task.Preserve());
             try
             {
                 var a = F.InitializeAsync();
                 var b = F.InitializeAsync();
                 Assert.That(a.GetAwaiter().IsCompleted, Is.False);
                 Assert.That(b.GetAwaiter().IsCompleted, Is.False);
-                stateField.SetValue(null, Enum.Parse(stateField.FieldType, "Initialized"));
+                gate.SetResult();
                 yield return Wait(() => a.GetAwaiter().IsCompleted && b.GetAwaiter().IsCompleted);
                 a.GetAwaiter().GetResult();
                 b.GetAwaiter().GetResult();
@@ -481,10 +478,10 @@ namespace EasyFramework.Tests
         {
             public GameObject Template;
             public int Loads;
-            public async ETask<T> LoadAssetAsync<T>(string name, IResRequest request = null) where T : Object
+            public ETask<T> LoadAssetAsync<T>(string name, IResRequest request = null) where T : Object
             {
                 Loads++;
-                return Template as T;
+                return ETask.FromResult(Template as T);
             }
             public ETask<T> LoadAssetAsync<T>(string abName, string assetName, IResRequest request = null) where T : Object
             {
@@ -511,11 +508,12 @@ namespace EasyFramework.Tests
         private sealed class QuietDebugger : IDebugger
         {
             public Exception LastException;
+            public int ExceptionCount;
             public string LastError;
             public void Log(string message) { }
             public void LogWarning(string message) { }
             public void LogError(string message) { LastError = message; }
-            public void LogException(Exception exception) { LastException = exception; }
+            public void LogException(Exception exception) { LastException = exception; ExceptionCount++; }
         }
     }
 }

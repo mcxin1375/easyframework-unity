@@ -17,39 +17,23 @@ namespace EasyFramework
         public void Load(string abName)
         {
             FDebug.Log($"ShaderSystem.LoadShader(abName = {abName})");
-            var arr = F.ResLoader.LoadAllAssets<Shader>(abName, this);
-            if (arr?.Length > 0)
-            {
-                foreach (Shader shader in arr)
-                {
-                    // Debug.Log($"Add Shader: {shader.name}");
-                    TryAdd(shader);
-                }
-            }
+            foreach (var shader in F.ResLoader.LoadAllAssets<Shader>(abName, this)) TryAdd(shader);
         }
         
         public async ETask LoadAsync(string abName)
         {
             FDebug.Log($"ShaderSystem.LoadShaderAsync(abName = {abName})");
-            var arr = await F.ResLoader.LoadAllAssetsAsync<Shader>(abName, this);
-            if (arr?.Length > 0)
-            {
-                foreach (Shader shader in arr)
-                {
-                    TryAdd(shader);
-                }
-            }
+            var shaders = await F.ResLoader.LoadAllAssetsAsync<Shader>(abName, this);
+            foreach (var shader in shaders) TryAdd(shader);
         }
         
         public Shader GetShader(string shaderName)
         {
 #if UNITY_EDITOR
-            if (_shaderDict.ContainsKey(shaderName)) return Shader.Find(shaderName);
             return Shader.Find(shaderName);
+#else
+            return _shaderDict.TryGetValue(shaderName, out var value) ? value : Shader.Find(shaderName);
 #endif
-            
-            if (_shaderDict.TryGetValue(shaderName, out var value)) return value;
-            return Shader.Find(shaderName);
         }
 
         private void TryAdd(Shader shader)

@@ -14,6 +14,7 @@ namespace EasyFramework
         public void Clear()
         {
             _handlers.Clear();
+            Weight = 100;
         }
 
         public ETask StartLoadingAsync()
@@ -40,10 +41,11 @@ namespace EasyFramework
 
         private float GetProgress()
         {
+            if (_handlers.Count == 0) return 1;
+            if (Weight <= 0) return IsLoading ? 0 : 1;
             float progress = 0;
             foreach (var handler in _handlers)
             {
-                // Debug.Log($"{handler.GetType().Name} - {handler.IsLoading}, {handler.Progress}");
                 var p = handler.IsLoading ? handler.Progress : 1;
                 var weightRate = handler.Weight / (float)Weight;
                 progress += p * weightRate;

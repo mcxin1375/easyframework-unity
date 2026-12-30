@@ -2,13 +2,30 @@
 
 ## [未发布]
 
+### 新增
+
+- [快速开始](Documentation/GettingStarted.md#一次完整调用) 提供初始化、预览资源、进入场景、带参窗口、等待结果与退出清理的可编译示例。运行时管理器接口补充失败、等待、参数应用和释放约定。
+- RuntimeWindow 增加资源引用和版本切换状态，CIBuilder 增加执行步骤预览。配套仓库提供独立副本的命令行验证脚本。
+
 ### 变更
 
 - SVCCollector 的 Shader 变体裁剪在新建设置时默认关闭，已有项目保存的配置保持不变。
 - `FBehaviour` 的销毁日志直接使用宿主名称，避免重复添加方括号。
 
+- `F.InitializeAsync` 并发调用共享本次初始化的原始异常。场景加载失败现在抛出异常，显式卸载失败会保留原场景登记。`FlowMachine` 仍会记录回调错误，业务通过 `IsEnter<T>()` 确认切换。
+- DLC 远端更新仅用于 HotUpdate 模式。不同清单需要在首次加载资源前或释放旧请求后切换，切换失败保留旧索引与文件。HybridCLR 启动会检查元数据结果。
+- 窗口等待源按实例隔离。直接调用旧 `WindowAwaiter<T>` 静态方法的代码请迁移到 `IWindowAwaiter<T>` 实例接口，关闭时未完成的等待会取消。无参复用会清空自动生成的参数字段，已有自定义默认设置仍生效。请同步更新生成器 DLL。
+- `UIScrollRectList` 删除未消费的 OnItemPress、GetItemSizeDelegate 和 GetItemPositionDelegate，动态布局由 UIScrollRectBehaviour 配置。移除已停用的解压配置 unzipParallel 和整段注释的旧实现。
+- AudioPlayer 优先使用场景已有的有效监听器。禁用日志不再格式化对象，触摸改用 GetTouch，滚动时复用已有布局，驻留 Bundle 跳过重复下载与文件校验。
+- AssetImporter 会检查目录重叠并保留已有元文件。Excel 导表遇损坏工作簿会在写出前失败。CI 会跳过 AssetBuilder 已包含的独立 AB 和 DLC 步骤，AB 构建拒绝与 DLC 资源键冲突的 AppendHashToAssetBundleName。升级后请使用 Install Tools~ 更新工程内的工具副本。
+
 ### 修复
 
+- 修复资源导入关闭差异删除时仍清理目标目录、镜像上传对相对路径误删，以及按 MD5 首次复制失败。
+- 修复 Samples 和生成代码编译问题，处理同名类型、混合声明和窗口等待返回类型。
+- 修复异步批量资源类型转换、下载未结束请求提前回池、场景缺包一直等待、预热缺失资源空引用，以及窗口关闭后重新显示或被其他刷新异常误销毁。
+- 修复 FSM 状态特性串用、销毁后监听残留、计时器回调替换误删、任务回池残留引用和暂停时网络重试停滞。释放后的任务队列拒绝新任务。
+- 修复编辑器关闭 Domain Reload 后连续进入 Play 的宿主和任务调度，构建异常后重置 Shader 裁剪状态。平台输出目录和发布扩展缓存按当前目标与配置解析。
 - 业务 Scene 进入期间发生异常时，`F.SceneManager.EnterAsync` 现在向等待它的调用方传播原始异常，不再将请求标记为成功；失败不会自动回滚场景列表，详见 [SceneManager](Documentation/Runtime/SceneManager.md#异常与迁移)。
 
 ## [1.0.9] - 2026-12-11

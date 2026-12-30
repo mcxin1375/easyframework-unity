@@ -5,7 +5,6 @@
 //----------------------------------------------------------------*/
 
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -27,18 +26,6 @@ namespace EasyFramework
             
             ListView.makeItem += OnMakeItem;
             ListView.bindItem += BindItem;
-            ListView.onSelectionChange += OnSelectionChange;
-        }
-        
-        private void OnSelectionChange(IEnumerable<object> obj)
-        {
-            // Log.Info("OnSelectionChange", SelectIndex);
-            // if (_selectIndex != SelectIndex)
-            // {
-            //     OnSelectItem(_selectIndex, false);
-            // }
-            // OnSelectItem(SelectIndex, true);
-            // _selectIndex = SelectIndex;
         }
 
         public void RefreshData(T[] datas)

@@ -4,6 +4,33 @@
 
 最低支持版本为 Unity 2022.3.61f1。
 
+## 一次完整调用
+
+[InitializationExample.cs](../Samples~/Runtime/InitializationExample.cs) 里的 `RunRoundAsync` 串起初始化、业务场景、资源、窗口参数和退出。导入 Samples 后，在构建目录准备 `Cube.prefab` 和 `PromptWindow.prefab`。窗口根节点使用 RectTransform，子节点放置名为 Confirm 和 Cancel 的两个 UGUI Button。配置好 UI Root 后，在主线程顺序发起调用。
+
+```csharp
+using EasyFramework;
+using EasyFramework.Samples.Modules;
+
+public static class PreviewEntry
+{
+    public static async ETask ShowAsync()
+    {
+        try
+        {
+            bool confirmed = await InitializationExample.RunRoundAsync("使用这个模型？");
+            FDebug.Log(confirmed ? "已确认" : "已取消");
+        }
+        catch (System.OperationCanceledException) { FDebug.Log("窗口已关闭"); }
+        catch (System.Exception error) { FDebug.LogException(error); }
+    }
+}
+```
+
+- 业务 Scene 持有模型请求，退出时销毁实例并以同一个请求卸载。进入失败时也会尝试退出，释放已创建部分。
+- 窗口通过 `ITParams<string>` 接收标题，在 OnOpen 中读取。Confirm 和 Cancel 分别提交 true 和 false。未提交结果就关闭时，等待以取消结束。
+- `finally` 等待 Scene 退出后才返回。需要重试时可以在资源或配置修好后重新调用。普通窗口先等初始化。示例项目的首屏使用 `WindowResources` 直接读取内置 Resources，不依赖 DLC 或 AB 清单。
+
 ## 1. 安装与导入示例
 
 Unity Package Manager 中选择 Add package from git URL：

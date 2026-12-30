@@ -53,7 +53,7 @@ namespace EasyFramework.Editor
             window.minSize = minSize;
             window.Show();
         }
-        public static void Close()
+        public new static void Close()
         {
             T window = GetWindow<T>();
             window.Close();
@@ -97,14 +97,12 @@ namespace EasyFramework.Editor
 
         private void OnDestroy()
         {
-            // Log.Info("OnDestroy");
-            if (_windowExes?.Length > 0) foreach (UIToolkitEditorWindowEx baseWindowEx in _windowExes) baseWindowEx?.Dispose();
-            
             OnRemoveListeners();
             if (_windowExes?.Length > 0) foreach (UIToolkitEditorWindowEx baseWindowEx in _windowExes) baseWindowEx?.RemoveListeners();
             
             OnClose();
             if (_windowExes?.Length > 0) foreach (UIToolkitEditorWindowEx baseWindowEx in _windowExes) baseWindowEx?.Close();
+            if (_windowExes?.Length > 0) foreach (UIToolkitEditorWindowEx baseWindowEx in _windowExes) baseWindowEx?.Dispose();
         }
 
         protected virtual void OnCreateGUI()

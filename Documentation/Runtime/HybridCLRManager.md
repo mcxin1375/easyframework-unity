@@ -46,7 +46,7 @@ await manager.PreDownloadAsync();      // 预加载，但不执行入口
 await manager.EnterAsync();            // 执行入口
 ```
 
-`EResult` 包括 `Success`、`UpdateVersionError`、`DownloadError` 和 `LoadError`。
+`EResult` 包括 `Success`、`UpdateVersionError`、`DownloadError` 和 `LoadError`。Player 加载 AOT 元数据失败时立即返回 `LoadError`，不会执行后续业务入口。仅在返回 `Success` 后关闭首屏并进入后续流程。
 
 旧 `HybridCLRSettings` 和 Resources 配置已移除；入口参数已合并到 `HybridCLRBuilderSettings`。配置文件无法获取时返回 `UpdateVersionError`。配置中的 `allDlls`、`loadDlls` 或 `stripDlls` 可以是空列表；空列表不会被当作配置错误。
 

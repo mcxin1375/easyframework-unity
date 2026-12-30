@@ -529,9 +529,46 @@ namespace EasyFramework.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Timer_RemovingSelfAndAddingAnotherDoesNotCancelTheReplacement(bool repeating)
+        {
+            var timer = new Timer();
+            Guid original = default;
+            int calls = 0;
+            void Replace()
+            {
+                timer.Remove(original);
+                timer.Add(0, () => { calls++; });
+            }
+            original = repeating ? timer.Add(0, () => { Replace(); return false; }) : timer.Add(0, Replace);
+
+            timer.Tick();
+            Assert.That(calls, Is.Zero);
+            timer.Tick();
+            timer.Tick();
+            Assert.That(calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Timer_ReleasesOwnerAndCallbackOnRemoval()
+        {
+            var timer = new Timer();
+            var owner = new ThrowingTimerObject();
+            var token = timer.Add(1, () => GC.KeepAlive(owner), owner);
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var active = (System.Collections.IDictionary)typeof(Timer).GetField("_timerDict", flags).GetValue(timer);
+            var task = active[token];
+
+            timer.Remove(token);
+
+            Assert.That(task.GetType().GetField("_timerObject", flags).GetValue(task), Is.Null);
+            Assert.That(task.GetType().GetField("_action", flags).GetValue(task), Is.Null);
+        }
+
         private sealed class ThrowingTimerObject : ITimerObject
         {
-            public bool IsTimerAlive => throw new InvalidOperationException("timer lifetime");
+            public bool Alive => throw new InvalidOperationException("timer lifetime");
         }
 
         private sealed class QuietDebugger : IDebugger

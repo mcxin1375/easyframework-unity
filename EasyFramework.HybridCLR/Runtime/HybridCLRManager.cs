@@ -24,22 +24,8 @@ namespace EasyFramework.HybridCLR
             _entering = true;
             try
             {
-                Config ??= await LoadConfigAsync();
-                if (Config == null) return IHybridCLRManager.EResult.UpdateVersionError;
-
-                foreach (var assemblyName in Config.stripDlls)
-                {
-                    if (_loadedMetadata.Contains(assemblyName)) continue;
-                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out var path))
-                        return IHybridCLRManager.EResult.DownloadError;
-                    LoadMetadata(assemblyName, path);
-                }
-
-                foreach (var assemblyName in Config.loadDlls)
-                {
-                    if (await LoadAssemblyAsync(assemblyName) == null)
-                        return IHybridCLRManager.EResult.DownloadError;
-                }
+                var result = await PrepareAsync(true);
+                if (result != IHybridCLRManager.EResult.Success) return result;
 
                 foreach (var assembly in _loadAssemblies)
                 {
@@ -65,39 +51,42 @@ namespace EasyFramework.HybridCLR
 
         public async ETask<bool> PreDownloadAsync(bool preLoadAssemblies = true)
         {
-            try
-            {
-                Config ??= await LoadConfigAsync();
-                if (Config == null) return false;
-
-                foreach (var assemblyName in Config.stripDlls)
-                {
-                    if (preLoadAssemblies && _loadedMetadata.Contains(assemblyName)) continue;
-                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out var path))
-                        return false;
-                    if (preLoadAssemblies && !LoadMetadata(assemblyName, path)) return false;
-                }
-
-                foreach (var assemblyName in Config.loadDlls)
-                {
-                    if (preLoadAssemblies)
-                    {
-                        if (await LoadAssemblyAsync(assemblyName) == null) return false;
-                        continue;
-                    }
-
-                    if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out _))
-                        return false;
-                    await F.DLCManager.DownloadAsync($"{assemblyName}.pdb{FileExtension}", out _);
-                }
-
-                return true;
-            }
+            try { return await PrepareAsync(preLoadAssemblies) == IHybridCLRManager.EResult.Success; }
             catch (Exception exception)
             {
                 UnityEngine.Debug.LogException(exception);
                 return false;
             }
+        }
+
+        private async ETask<IHybridCLRManager.EResult> PrepareAsync(bool preLoadAssemblies)
+        {
+            Config ??= await LoadConfigAsync();
+            if (Config == null) return IHybridCLRManager.EResult.UpdateVersionError;
+
+            foreach (var assemblyName in Config.stripDlls)
+            {
+                if (preLoadAssemblies && _loadedMetadata.Contains(assemblyName)) continue;
+                if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out var path))
+                    return IHybridCLRManager.EResult.DownloadError;
+                if (preLoadAssemblies && !LoadMetadata(assemblyName, path))
+                    return IHybridCLRManager.EResult.LoadError;
+            }
+
+            foreach (var assemblyName in Config.loadDlls)
+            {
+                if (preLoadAssemblies)
+                {
+                    if (await LoadAssemblyAsync(assemblyName) == null) return IHybridCLRManager.EResult.DownloadError;
+                    continue;
+                }
+
+                if (!await F.DLCManager.DownloadAsync($"{assemblyName}{FileExtension}", out _))
+                    return IHybridCLRManager.EResult.DownloadError;
+                await F.DLCManager.DownloadAsync($"{assemblyName}.pdb{FileExtension}", out _);
+            }
+
+            return IHybridCLRManager.EResult.Success;
         }
 
         public async ETask<Assembly> LoadAssemblyAsync(string assemblyName)

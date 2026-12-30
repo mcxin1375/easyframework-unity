@@ -4,6 +4,8 @@
 
 ## 菜单
 
+正式发布禁用 `AppendHashToAssetBundleName`，否则构建会在写入产物前报错。DLCBuilder 负责内容哈希命名，AB 在运行时仍由逻辑资源名索引。启用 SVC 裁剪时，规则仅在本次正式 AB 构建期间有效，结束或异常时均清理。成功时写出 `ShaderVariantsBuildDebug.txt`。
+
 | 菜单 | 作用 |
 | --- | --- |
 | `EasyFramework/Tools/AssetBundleBuilder - Execute` | 按当前配置构建 AssetBundle |

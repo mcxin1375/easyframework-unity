@@ -8,6 +8,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using UnityEngine.SceneManagement;
+using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace EasyFramework
 {
@@ -41,10 +43,8 @@ namespace EasyFramework
             
             transform.SetParent(FBehaviour.Instance.transform);
             
-            var listenerArr = Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
-            foreach (var value in listenerArr) value.enabled = false;
-            
-            AudioListener = gameObject.AddComponent<AudioListener>();
+            RefreshListener();
+            UnitySceneManager.sceneLoaded += OnSceneLoaded;
 
             foreach (EAudioType value in Enum.GetValues(typeof(EAudioType)))
             {
@@ -53,8 +53,33 @@ namespace EasyFramework
             }
         }
 
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, LoadSceneMode mode) => RefreshListener();
+
+        protected override void OnDestroy()
+        {
+            UnitySceneManager.sceneLoaded -= OnSceneLoaded;
+            base.OnDestroy();
+        }
+
+        // 仅控制框架自己的备用监听器，场景负责其自带监听器的启停。
+        internal void RefreshListener()
+        {
+            var fallback = GetComponent<AudioListener>();
+            foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+            {
+                if (listener == fallback || !listener.isActiveAndEnabled) continue;
+                if (fallback != null) fallback.enabled = false;
+                AudioListener = listener;
+                return;
+            }
+
+            AudioListener = fallback != null ? fallback : gameObject.AddComponent<AudioListener>();
+            AudioListener.enabled = true;
+        }
+
         void Update()
         {
+            if (AudioListener == null) RefreshListener();
             for (int i = _playingList.Count - 1; i >= 0; i--)
             {
                 var behaviour = _playingList[i];

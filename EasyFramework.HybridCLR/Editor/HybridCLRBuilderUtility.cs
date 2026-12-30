@@ -54,6 +54,11 @@ namespace EasyFramework.HybridCLR.Editor
                 enterType = settings.enterType,
                 enterMethod = settings.enterMethod,
             };
+            foreach (var assembly in config.loadDlls)
+            {
+                if (!allDlls.Contains(assembly))
+                    throw new InvalidDataException($"HybridCLR startup assembly '{assembly}' is missing from the hot update assemblies.");
+            }
             return config;
         }
     }

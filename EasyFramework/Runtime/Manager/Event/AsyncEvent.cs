@@ -19,6 +19,17 @@ namespace EasyFramework
         private static readonly List<IAsyncEvent<T>> EventList = new();
         private static readonly List<Func<T, ETask>> ActionList = new();
 
+#if UNITY_EDITOR
+        static AsyncEvent()
+        {
+            F.ResetPlayState += () =>
+            {
+                EventList.Clear();
+                ActionList.Clear();
+            };
+        }
+#endif
+
         public static void Add(IAsyncEvent<T> handler)
         {
             if (handler == null) return;

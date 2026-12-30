@@ -39,6 +39,7 @@ namespace EasyFramework
         
         [Header("ResLoader Settings")]
         public bool resLoaderEditorMode = true;
+        [Tooltip("资源无持有者时的缓存秒数，按游戏时间计时")]
         public int resRequestAliveTime = 60;
         public EResLoaderMode resLoaderMode = EResLoaderMode.StreamingAssets;
         
@@ -50,10 +51,11 @@ namespace EasyFramework
         [Tooltip("输出每个 DLC 文件的下载大小和耗时")]
         public bool dlcDownloadLog = true;
         
-        [Header("HttpManager")]
+        [Header("下载与重试")]
         public int downloadParallel = 3;
-        public int unzipParallel = 3;
+        [Tooltip("UnityWebRequest 允许的总尝试次数，包含初次请求")]
         public int maxRetryCount = 3;
+        [Tooltip("UnityWebRequest 文本请求失败后再次尝试的实际等待毫秒数")]
         public int retryDelayMs = 1000;
         
         [Header("WindowManager")] 

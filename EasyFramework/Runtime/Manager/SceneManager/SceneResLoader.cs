@@ -31,68 +31,48 @@ namespace EasyFramework
             await UnloadAllAsync();
         }
         
+        /// <summary>默认叠加加载。失败时移除本次场景登记并向调用方传播异常。</summary>
         public async ETask LoadSceneAsync(string sceneName, LoadSceneMode mode = LoadSceneMode.Additive, bool active = true)
         {
-            switch (mode)
-            {
-                case LoadSceneMode.Single:
-                    foreach (string s in SceneList) await F.SceneLoader.UnloadSceneAsync(s);
-                    SceneList.Clear();
-                    break;
-                case LoadSceneMode.Additive:
-                    if (SceneList.Contains(sceneName)) SceneList.Remove(sceneName);
-                    break;
-            }
+            SceneList.Remove(sceneName);
             SceneList.Add(sceneName);
-            await F.SceneLoader.LoadSceneAsync(sceneName, mode, active);
+            try
+            {
+                // Single 由 Unity 替换场景，不能先尝试卸载唯一的活动场景。
+                await F.SceneLoader.LoadSceneAsync(sceneName, mode, active);
+            }
+            catch
+            {
+                SceneList.Remove(sceneName);
+                throw;
+            }
+
+            if (mode == LoadSceneMode.Single)
+                SceneList.RemoveAll(name => !F.SceneLoader.IsLoaded(name) && !F.SceneLoader.IsLoading(name));
         }
-        
+
         public void LoadRes(params string[] resArray)
         {
             foreach (string abName in resArray)
             {
-                if (ResList.Contains(abName)) ResList.Remove(abName);
+                ResList.Remove(abName);
                 ResList.Add(abName);
                 F.ResLoader.Load(abName);
             }
         }
-        // public async EasyTask LoadResAsync(params string[] resArray)
-        // {
-        //     foreach (string abName in resArray)
-        //     {
-        //         if (ResList.Contains(abName)) ResList.Remove(abName);
-        //         ResList.Add(abName);
-        //         await F.ResLoader.Load(abName);
-        //     }
-        // }
-
-        public ETask UnloadSceneAsync(string sceneName)
+        /// <summary>成功卸载后才移除登记。失败会保留场景供调用方重试。</summary>
+        public async ETask UnloadSceneAsync(string sceneName)
         {
-            if (SceneList.Contains(sceneName))
-            {
-                SceneList.Remove(sceneName);
-                return F.SceneLoader.UnloadSceneAsync(sceneName);
-            }
-            return ETask.CompletedTask;
+            if (!SceneList.Contains(sceneName)) return;
+            await F.SceneLoader.UnloadSceneAsync(sceneName);
+            SceneList.Remove(sceneName);
         }
         public async ETask UnloadAllAsync()
         {
             foreach (string abName in ResList) F.ResLoader.Unload(abName);
             ResList.Clear();
-            foreach (string abName in SceneList) await F.SceneLoader.UnloadSceneAsync(abName);
-            SceneList.Clear();
+            foreach (string scene in SceneList.ToArray()) await UnloadSceneAsync(scene);
         }
-        // public async EasyTask UnloadAllSceneAsync()
-        // {
-        //     foreach (string abName in SceneList) await F.SceneSystem.UnloadSceneAsync(abName);
-        //     SceneList.Clear();
-        // }
-        // public async EasyTask UnloadAllResAsync()
-        // {
-        //     foreach (string abName in ResList) F.ResLoader.Unload(abName);
-        //     ResList.Clear();
-        // }
-        
         public GameObject FindSceneRootObj(string name)
         {
             for (int i = SceneList.Count - 1; i >= 0; i--)
@@ -109,13 +89,11 @@ namespace EasyFramework
         {
             foreach (string s in ResList)
             {
-                bool isLoading = F.ResLoader.IsLoading(s);
-                if (isLoading) return true;
+                if (F.ResLoader.IsLoading(s)) return true;
             }
             foreach (string s in SceneList)
             {
-                bool isLoading = !F.SceneLoader.IsLoaded(s);
-                if (isLoading) return true;
+                if (F.SceneLoader.IsLoading(s)) return true;
             }
             return false;
         }
@@ -142,14 +120,11 @@ namespace EasyFramework
             foreach (string s in ResList)
             {
                 progress += F.ResLoader.GetLoadingProgress(s);
-                // Debug.Log($"{s} : {F.AssetBundleLoader.GetLoadProgress(s, true)}");
             }
             foreach (string s in SceneList)
             {
                 progress += F.SceneLoader.GetLoadProgress(s);
-                // Debug.Log($"{s} : {F.SceneSystem.GetLoadProgress(s)}");
             }
-            // Debug.Log($"Load Progress: {progress} / {len}");
             return progress / len;
         }
     }

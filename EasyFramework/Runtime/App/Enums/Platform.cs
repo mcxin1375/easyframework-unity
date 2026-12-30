@@ -8,5 +8,9 @@ namespace EasyFramework
         IOS,
         WebGL,
         Windows,
+        MacOS,
+        Linux,
+        TvOS,
+        WSA,
     }
 }

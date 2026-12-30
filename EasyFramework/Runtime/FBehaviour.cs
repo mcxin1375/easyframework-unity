@@ -15,6 +15,7 @@ namespace EasyFramework
         void OnLateUpdate();
         void OnDestroy();
     }
+    /// <summary>按需创建的跨场景帧宿主，按注册顺序通知。各订阅者自行处理回调异常。</summary>
     public class FBehaviour : SingletonBehaviour<FBehaviour>
     {
         public const string NAME_ID = "[EasyFramework]";
@@ -34,13 +35,15 @@ namespace EasyFramework
         {
             _ticker.LateUpdate();
         }
-        void OnDestroy()
+        protected override void OnDestroy()
         {
             FDebug.Log($"{transform.name} OnDestroy");
             _ticker.Destroy();
         }
         
+        /// <summary>重复注册同一实例无效，下一次 Update 开始派发。</summary>
         public void Add(IFrameworkTick v) => _ticker.Add(v);
+        /// <summary>下一次 Update 生效，移除时不触发 OnDestroy。</summary>
         public void Remove(IFrameworkTick v) => _ticker.Remove(v);
 
         class Ticker
@@ -77,8 +80,7 @@ namespace EasyFramework
 
             public void Remove(IFrameworkTick v)
             {
-                if (_addList.Contains(v)) _addList.Remove(v);
-                _needRefresh = true;
+                if (_addList.Remove(v)) _needRefresh = true;
             }
         }
     }

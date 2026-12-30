@@ -50,6 +50,7 @@ namespace EasyFramework
             protected override void OnTaskResult(ETaskStatus status)
             {
                 _asyncInstantiateOperation = null;
+                _cancellationToken = default;
                 ObjectPool<AsyncInstantiateOperationTask>.Shared.Return(this);
             }
 

@@ -13,10 +13,6 @@ namespace EasyFramework.Editor
         public override int Order => ToolOrder.AssetImporter;
 
         [MenuItem("EasyFramework/Tools/AssetImporter - Execute", priority = Editor.ToolOrder.AssetImporter)]
-        public static void MenuItem()
-        {
-            Instance.Execute();
-            AssetDatabase.Refresh();
-        }
+        public static void MenuItem() => Instance.Execute();
     }
 }

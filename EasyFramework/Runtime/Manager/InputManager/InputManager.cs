@@ -76,24 +76,23 @@ namespace EasyFramework
 
         private void UpdateTouch()
         {
-            if (Input.touchCount > 0)
+            int count = Input.touchCount;
+            for (int i = 0; i < count; i++)
             {
-                foreach (Touch touch in Input.touches)
+                var touch = Input.GetTouch(i);
+                switch (touch.phase)
                 {
-                    switch (touch.phase)
-                    {
-                        case TouchPhase.Began:
-                            Dispatch(EInputType.Down, touch.fingerId, touch.position);
-                            break;
-                        case TouchPhase.Stationary:
-                        case TouchPhase.Moved:
-                            Dispatch(EInputType.Hover, touch.fingerId, touch.position);
-                            break;
-                        case TouchPhase.Ended:
-                        case TouchPhase.Canceled:
-                            Dispatch(EInputType.Up, touch.fingerId, touch.position);
-                            break; ;
-                    }
+                    case TouchPhase.Began:
+                        Dispatch(EInputType.Down, touch.fingerId, touch.position);
+                        break;
+                    case TouchPhase.Stationary:
+                    case TouchPhase.Moved:
+                        Dispatch(EInputType.Hover, touch.fingerId, touch.position);
+                        break;
+                    case TouchPhase.Ended:
+                    case TouchPhase.Canceled:
+                        Dispatch(EInputType.Up, touch.fingerId, touch.position);
+                        break;
                 }
             }
         }

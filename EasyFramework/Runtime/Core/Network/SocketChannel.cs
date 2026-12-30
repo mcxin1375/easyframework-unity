@@ -106,6 +106,7 @@ namespace EasyFramework
                 finally { _socket.Close(); }
             }
         }
+        /// <summary>返回完成时的连接状态。成功断开时返回 false，之后仍需 Dispose。</summary>
         public async ETask<bool> DisconnectAsync()
         {
             bool pending;

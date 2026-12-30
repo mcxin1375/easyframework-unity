@@ -19,32 +19,24 @@ namespace EasyFramework
 
         public SpriteLoader()
         {
-            SpriteAtlasManager.atlasRegistered += AtlasRegistered;
             SpriteAtlasManager.atlasRequested += AtlasRequested;
         }
 
         private void AtlasRequested(string name, Action<SpriteAtlas> action)
         {
-            // Debug.Log($"Atlas requested: {name}");
-            var spriteAtlas = LoadSpriteAtlas(name);
-            action(spriteAtlas);
+            action(LoadSpriteAtlas(name));
         }
 
-        private void AtlasRegistered(SpriteAtlas spriteAtlas)
+        protected override void OnDestroy()
         {
-            // Debug.Log($"Atlas AtlasRegistered: {spriteAtlas.name}");
+            SpriteAtlasManager.atlasRequested -= AtlasRequested;
+            UnloadAllSpriteAtlas();
         }
 
         public Sprite LoadSprite(string spriteName)
         {
-            string[] arr = spriteName.Split('_');
-            if (arr.Length > 1)
-            {
-                // string atlasName = $"{EasyFrameworkSettings.Instance.atlasHead}{arr[0]}";
-                var atlasName = arr[0];
-                return LoadSprite(atlasName, spriteName);
-            }
-            return null;
+            int separator = spriteName.IndexOf('_');
+            return separator > 0 ? LoadSprite(spriteName.Substring(0, separator), spriteName) : null;
         }
 
         public Sprite LoadSprite(string atlasName, string spriteName)

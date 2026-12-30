@@ -8,7 +8,7 @@
 
 | 文件 | 用法 |
 | --- | --- |
-| [InitializationExample.cs](../Samples~/Runtime/InitializationExample.cs) | 等待框架初始化 |
+| [InitializationExample.cs](../Samples~/Runtime/InitializationExample.cs) | 初始化、进入业务场景、预览资源、带参打开确认窗口、等待结果及退出清理 |
 | [EventExample.cs](../Samples~/Runtime/EventExample.cs) | `IEvent` / `IAsyncEvent` 对象与 `Action` / `Func` 委托的同步、异步订阅、派发和配对解绑 |
 | [TaskExample.cs](../Samples~/Runtime/TaskExample.cs) | 完成与结果任务、全部 Delay、条件等待、消费与异常、Timer / Tick 注册移除、线程切换、对象与 Unity 请求适配器 |
 | [LifecycleExample.cs](../Samples~/Runtime/LifecycleExample.cs) | 注册和移除框架帧循环 |
@@ -21,7 +21,7 @@
 | [SpriteExample.cs](../Samples~/Runtime/SpriteExample.cs) | 按名或指定图集获取 Sprite、图集加载、引用清理与指定 / 全局释放 |
 | [ShaderExample.cs](../Samples~/Runtime/ShaderExample.cs) | Shader 资源同步 / 异步加载和按名查询 |
 | [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 旧输入事件订阅与解绑 |
-| [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 文本 GET、文件下载、进度接收与调用方管理的取消令牌 |
+| [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 使用 ETask 的 UnityWebRequest 适配器读取文本和下载文件。GET 失败返回 null，下载失败或取消返回 false，进度按请求索引累计字节 |
 | [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
 | [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `FHybridCLR.Manager` 入口，引用 `EasyFramework.HybridCLR` |
 | [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 项目按需创建、驱动和销毁 World，遍历两个结构体组件 |

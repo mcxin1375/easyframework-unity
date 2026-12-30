@@ -22,13 +22,21 @@ namespace EasyFramework
         internal IReadOnlyDictionary<string, AssetBundleRequest> RequestDict => _requestDict;
         
         private readonly Dictionary<string, AssetBundleInfo> _keyDict = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, AssetBundleInfo> _abDict = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, AssetBundleInfo> _abDict = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, AssetBundleRequest> _requestDict = new();
         private readonly Queue<AssetBundleRequest> _unloadQueue = new();
         private readonly List<AssetBundleInfo> _tmpList = new();
 
-        public AssetBundleLoader()
+        private readonly IDLCManager _dlc;
+        private int _downloading;
+
+        internal bool CanChangeVersion => _requestDict.Count == 0 && _downloading == 0;
+
+        public AssetBundleLoader() : this(F.DLCManager) { }
+
+        internal AssetBundleLoader(IDLCManager dlc)
         {
+            _dlc = dlc;
             ETask.AddTick(this);
         }
 
@@ -43,37 +51,48 @@ namespace EasyFramework
             if (Manifest != null) return;
             
             var content = await LoadTextAsync(AssetBundleManifest.FileName);
-            var manifest = !content.IsNullOrWhiteSpace() ? ConfigHelper.LoadFromText<AssetBundleManifest>(content) : null;
-            if (manifest == null)
-            {
-                throw new InvalidDataException($"Invalid resource manifest: {AssetBundleManifest.FileName}");
-            }
-            
-            _keyDict.Clear();
-            _abDict.Clear();
-            foreach (var abName in manifest.abNames)
-            {
-                var deps = manifest.GetAllDependencies(abName);
-                var abFile = string.Empty;
-                var fileName = F.DLCManager.GetFileName(abName);
-                switch (EasyFrameworkSettings.Instance.resLoaderMode)
-                {
-                    case EResLoaderMode.HotUpdate:
-                        abFile = $"{EasyFrameworkSettings.Instance.DLCPath}/{fileName}";
-                        break;
-                    case EResLoaderMode.StreamingAssets:
-                        abFile = $"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{fileName}";
-                        break;
-                }
+            var path = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.HotUpdate
+                ? EasyFrameworkSettings.Instance.DLCPath
+                : EasyFrameworkSettings.Instance.StreamingAssetsDLCPath;
+            var index = PrepareIndex(content, path, _dlc.GetFileName);
+            ApplyIndex(index);
+        }
 
-                _abDict.Add(abName, new AssetBundleInfo(abName, deps, abFile));
+        // 先构建完整索引，解析或查找失败时保留正在使用的版本。
+        internal static (AssetBundleManifest manifest, Dictionary<string, AssetBundleInfo> bundles)
+            PrepareIndex(string content, string directory, Func<string, string> getFileName)
+        {
+            var manifest = ConfigHelper.LoadFromText<AssetBundleManifest>(content);
+            if (manifest?.abNames == null || manifest.depDict == null)
+                throw new InvalidDataException($"Invalid resource manifest: {AssetBundleManifest.FileName}");
+
+            var bundles = new Dictionary<string, AssetBundleInfo>(manifest.abNames.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (var name in manifest.abNames)
+            {
+                var file = getFileName(name);
+                if (string.IsNullOrEmpty(file)) throw new InvalidDataException($"Missing DLC entry: {name}");
+                bundles.Add(name, new AssetBundleInfo(name, manifest.GetAllDependencies(name), $"{directory}/{file}"));
             }
-            Manifest = manifest;
+            foreach (var bundle in bundles.Values)
+            {
+                if (bundle.DepNames == null) continue;
+                foreach (var dependency in bundle.DepNames)
+                    if (!bundles.ContainsKey(dependency))
+                        throw new InvalidDataException($"Missing dependency: {bundle.FileName} -> {dependency}");
+            }
+            return (manifest, bundles);
+        }
+
+        internal void ApplyIndex((AssetBundleManifest manifest, Dictionary<string, AssetBundleInfo> bundles) index)
+        {
+            _keyDict.Clear();
+            _abDict = index.bundles;
+            Manifest = index.manifest;
         }
 
         public async ETask<string> LoadTextAsync(string resName)
         {
-            var fileName = F.DLCManager.GetFileName(resName);
+            var fileName = _dlc.GetFileName(resName);
             if (fileName.IsNullOrWhiteSpace())
             {
                 FDebug.LogError($"LoadTextAsync: {resName} failed, fileName is null or empty!");
@@ -88,7 +107,7 @@ namespace EasyFramework
                     var uwr = await ETask.UnityWebRequest(file);
                     return uwr.downloadHandler.text;
                 case EResLoaderMode.HotUpdate:
-                    if (!await F.DLCManager.DownloadAsync(resName, out var dlcFile)) return string.Empty;
+                    if (!await _dlc.DownloadAsync(resName, out var dlcFile)) return string.Empty;
                     FDebug.Log(dlcFile);
                     return File.ReadAllText(dlcFile);
             }
@@ -118,46 +137,36 @@ namespace EasyFramework
             return true;
         }
 
+        private AssetBundleRequest GetRequest(string abName, AssetBundleInfo info)
+        {
+            if (_requestDict.TryGetValue(abName, out var request)) return request;
+            request = ObjectPool<AssetBundleRequest>.Shared.Rent();
+            request.InitInfo(abName, info);
+            _requestDict.Add(abName, request);
+            return request;
+        }
+
         public AssetBundle Load(string abName, IResRequest handler = null)
         {
-            // Log.Info($"------------------------------------ Load: {abName}");
-
-            if (!_requestDict.TryGetValue(abName, out var request))
-            {
-                if (!TryGetOrCreate(abName, out var mainInfo)) return null;
-                
-                request = ObjectPool<AssetBundleRequest>.Shared.Rent();
-                request.InitInfo(abName, mainInfo);
-                _requestDict.Add(abName, request);
-            }
-            
-            return request.Load(handler);
+            return TryGetOrCreate(abName, out var info) ? GetRequest(abName, info).Load(handler) : null;
         }
 
         public async ETask<AssetBundle> LoadAsync(string abName, IResRequest handler = null)
         {
-            // Log.Info($"------------------------------------ LoadAsync: {abName}");
-
-            // if (Manifest == null) await InitializeAsync();
-            
-            if (!_requestDict.TryGetValue(abName, out var request))
+            if (!TryGetOrCreate(abName, out var info)) return null;
+            // 下载期间仅引用索引中的资源信息。此时不租用有缓存期限的请求。
+            if (EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.HotUpdate && info.Bundle == null)
             {
-                if (!TryGetOrCreate(abName, out var mainInfo)) return null;
-                
-                request = ObjectPool<AssetBundleRequest>.Shared.Rent();
-                request.InitInfo(abName, mainInfo);
-                _requestDict.Add(abName, request);
+                _downloading++;
+                try
+                {
+                    foreach (var dep in info.Dependencies)
+                        if (dep.Bundle == null && !await _dlc.DownloadAsync(dep.FileName)) return null;
+                    if (!await _dlc.DownloadAsync(info.FileName)) return null;
+                }
+                finally { _downloading--; }
             }
-
-            switch (EasyFrameworkSettings.Instance.resLoaderMode)
-            {
-                case EResLoaderMode.HotUpdate:
-                    var result = await request.DownloadAsync();
-                    if (!result) return null;
-                    break;
-            }
-            
-            return await request.LoadAsync(handler);
+            return await GetRequest(abName, info).LoadAsync(handler);
         }
 
         public void Unload(string abName, IResRequest handler = null)
@@ -238,7 +247,8 @@ namespace EasyFramework
 
         public T LoadAsset<T>(string abName, IResRequest request = null) where T : Object => LoadAsset<T>(abName, abName, request);
         public T LoadAsset<T>(string abName, string assetName, IResRequest request = null) where T : Object => Load(abName, request)?.LoadAsset<T>(assetName);
-        public T[] LoadAllAssets<T>(string abName, IResRequest request = null) where T : Object => Load(abName, request)?.LoadAllAssets<T>();
+        public T[] LoadAllAssets<T>(string abName, IResRequest request = null) where T : Object =>
+            Load(abName, request)?.LoadAllAssets<T>() ?? Array.Empty<T>();
         public ETask<T> LoadAssetAsync<T>(string abName, IResRequest request = null) where T : Object => LoadAssetAsync<T>(abName, abName, request);
         public async ETask<T> LoadAssetAsync<T>(string abName, string assetName, IResRequest request = null) where T : Object
         {
@@ -277,9 +287,10 @@ namespace EasyFramework
         }
         public ETask<AsyncOperation> UnloadSceneAsync(string sceneName, IResRequest handler = null)
         {
-            Unload(sceneName, handler);
-            var result = UnitySceneManager.UnloadSceneAsync(sceneName);
-            return ETask.FromResult(result);
+            var operation = UnitySceneManager.UnloadSceneAsync(sceneName);
+            if (operation != null)
+                operation.completed += _ => Unload(sceneName, handler);
+            return ETask.FromResult(operation);
         }
         
         private bool TryGetOrCreate(string abName, out AssetBundleInfo mainInfo)

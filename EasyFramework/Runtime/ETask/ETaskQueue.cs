@@ -28,7 +28,7 @@ namespace EasyFramework
         ICommand Command { get; }
         void Cancel();
     }
-    public class ETaskQueue : ITickerNode
+    public class ETaskQueue : ITickerNode, IDisposable
     {
         public readonly bool RunOnNewThread;
         public readonly string Name;
@@ -50,7 +50,8 @@ namespace EasyFramework
         private readonly ConcurrentQueue<CommandTask> _tasks = new();
         private readonly object _lock = new();
         private CommandTask _current;
-        private bool _busying;
+        private bool _busy;
+        private bool _disposed;
 
         private ETaskQueue(bool runOnNewThread = true, string name = "EasyTaskQueue")
         {
@@ -58,6 +59,7 @@ namespace EasyFramework
             Name = name;
         }
 
+        /// <summary>默认在线程池启动命令。Unity 操作请使用主线程队列或显式切回主线程。停止使用时 Dispose。</summary>
         public static ETaskQueue Create(bool runOnNewThread = true, string name = "EasyTaskQueue")
         {
             var task = new ETaskQueue(runOnNewThread, name);
@@ -65,8 +67,14 @@ namespace EasyFramework
             return task;
         }
 
+        /// <summary>停止调度并取消队列中和正在执行的命令。释放后提交任务抛出 ObjectDisposedException。</summary>
         public void Dispose()
         {
+            lock (_lock)
+            {
+                if (_disposed) return;
+                _disposed = true;
+            }
             ETask.RemoveTick(this);
             Clear();
         }
@@ -75,13 +83,15 @@ namespace EasyFramework
         {
             lock (_lock)
             {
-                if (_busying || _tasks.IsEmpty) return true;
-                _busying = true;
+                if (_disposed) return false;
+                if (_busy || _tasks.IsEmpty) return true;
+                _busy = true;
             }
             DoCommandAsync().Forget();
             return true;
         }
 
+        /// <summary>取消当前及待执行命令，仍可提交新命令。执行中的命令需配合检查取消令牌。</summary>
         public void Clear()
         {
             var pending = new List<CommandTask>();
@@ -105,17 +115,21 @@ namespace EasyFramework
         }
 
         public ETask<ECommandResult> ExecuteAsync(ICommand command, bool forceTick = false)
-        {
-            var task = CommandTask.Create(command, out var token);
-            lock (_lock) _tasks.Enqueue(task);
-            if (forceTick) OnTick();
-            return new ETask<ECommandResult>(task, token);
-        }
+            => Enqueue(command, null, forceTick);
 
         public ETask<ECommandResult> ExecuteAsync(Action action, bool forceTick = false)
+            => Enqueue(null, action, forceTick);
+
+        private ETask<ECommandResult> Enqueue(ICommand command, Action action, bool forceTick)
         {
-            var task = CommandTask.Create(action, out var token);
-            lock (_lock) _tasks.Enqueue(task);
+            CommandTask task;
+            Guid token;
+            lock (_lock)
+            {
+                if (_disposed) throw new ObjectDisposedException(nameof(ETaskQueue));
+                task = CommandTask.Create(command, action, out token);
+                _tasks.Enqueue(task);
+            }
             if (forceTick) OnTick();
             return new ETask<ECommandResult>(task, token);
         }
@@ -152,7 +166,7 @@ namespace EasyFramework
             }
             finally
             {
-                lock (_lock) _busying = false;
+                lock (_lock) _busy = false;
             }
         }
 
@@ -245,10 +259,7 @@ namespace EasyFramework
                 finally { Release(); }
             }
 
-            public static CommandTask Create(ICommand command, out Guid token) => Create(command, null, out token);
-            public static CommandTask Create(Action action, out Guid token) => Create(null, action, out token);
-
-            private static CommandTask Create(ICommand command, Action action, out Guid token)
+            public static CommandTask Create(ICommand command, Action action, out Guid token)
             {
                 var task = ObjectPool<CommandTask>.Shared.Rent();
                 task.Command = command;

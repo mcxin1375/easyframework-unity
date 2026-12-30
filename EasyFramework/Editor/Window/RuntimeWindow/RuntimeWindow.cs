@@ -89,7 +89,7 @@ namespace EasyFramework.Editor
             {
                 if (_loaded && bundle.Bundle == null) continue;
 
-                EditorGUILayout.LabelField($"{GUIStyles.MainPrefix}{bundle.FileName}", GUIStyles.MainStyle);
+                EditorGUILayout.LabelField($"{GUIStyles.MainPrefix}{bundle.FileName}  |  引用 {bundle.RefCount}", GUIStyles.MainStyle);
                 if (_deps)
                 {
                     var dependencies = bundle.DepNames;
@@ -129,21 +129,25 @@ namespace EasyFramework.Editor
         {
             if (!AssetBundleLoader.HasInstance()) return;
 
-            foreach (var info in AssetBundleLoader.Instance.RequestDict.Values)
+            var loader = AssetBundleLoader.Instance;
+            EditorGUILayout.LabelField($"资源请求 {loader.RequestDict.Count}  |  " +
+                (loader.CanChangeVersion ? "可切换版本" : "等待下载完成或释放资源后切换版本"));
+            foreach (var info in loader.RequestDict.Values)
             {
                 if (!string.IsNullOrWhiteSpace(_searchText) &&
                     info.AbName.IndexOf(_searchText, StringComparison.OrdinalIgnoreCase) < 0) continue;
 
+                var bundle = info.MainInfo;
                 EditorGUILayout.LabelField(
-                    $"{GUIStyles.MainPrefix}{info.AbName}, LifeTime: {info.AliveCountDownTime}", GUIStyles.MainStyle);
-                if (info.ReferList != null)
+                    $"{GUIStyles.MainPrefix}{info.AbName}  |  引用 {bundle.RefCount}  |  缓存剩余 {info.AliveCountDownTime:F1} s",
+                    GUIStyles.MainStyle);
+                foreach (var handler in info.ReferList)
                 {
-                    foreach (var handler in info.ReferList)
-                    {
-                        EditorGUILayout.LabelField(
-                            $"{GUIStyles.DependencyPrefix}Refer: {handler.GetType().Name} - {handler.Alive}",
-                            GUIStyles.DependencyStyle);
-                    }
+                    var owner = handler.GetType().Name;
+                    if (handler is ResPoolBehaviour pool && pool != null) owner += $" ({pool.ResName})";
+                    EditorGUILayout.LabelField(
+                        $"{GUIStyles.DependencyPrefix}{owner}  |  {(handler.Alive ? "持有中" : "已失效")}",
+                        GUIStyles.DependencyStyle);
                 }
 
                 EditorGUILayout.Space(5f);

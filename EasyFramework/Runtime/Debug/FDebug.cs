@@ -36,7 +36,10 @@ namespace EasyFramework
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif
-        public static void Log(object message) => Log(message.ToString());
+        public static void Log(object message)
+        {
+            if (_logEnabled) Debugger.Log(message?.ToString());
+        }
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif
@@ -48,7 +51,10 @@ namespace EasyFramework
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif
-        public static void LogWarning(object message) => LogWarning(message.ToString());
+        public static void LogWarning(object message)
+        {
+            if (_logWarningEnabled) Debugger.LogWarning(message?.ToString());
+        }
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif
@@ -61,7 +67,10 @@ namespace EasyFramework
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif
-        public static void LogError(object message) => LogError(message.ToString());
+        public static void LogError(object message)
+        {
+            if (_logErrorEnabled) Debugger.LogError(message?.ToString());
+        }
 #if UNITY_EDITOR
         [UnityEngine.HideInCallstack]
 #endif

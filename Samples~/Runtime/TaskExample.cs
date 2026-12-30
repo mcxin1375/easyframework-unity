@@ -17,7 +17,7 @@ namespace EasyFramework.Samples.Modules
         private int _funcCalls;
         private Action _actionTick;
         private Func<bool> _funcTick;
-        public bool IsTimerAlive => this != null;
+        public bool Alive => this != null;
 
         // 完成任务、结果任务，以及秒、毫秒、TimeSpan、帧数等待。
         public async ETask RunAsync()

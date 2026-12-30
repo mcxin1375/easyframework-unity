@@ -42,8 +42,13 @@ namespace EasyFramework
         private ObjectPool()
         {
             this.AddDebug();
+#if UNITY_EDITOR
+            // 离开 Play 时 Unity 已销毁这些原生对象，不再对它们执行池回调。
+            if (typeof(UnityEngine.Object).IsAssignableFrom(typeof(T))) F.ResetPlayState += _pool.Clear;
+#endif
         }
 
+        /// <summary>租用已重置的对象，调用者负责在结束使用后归还一次。</summary>
         public T Rent()
         {
             var item = TakeOrCreate();
@@ -63,26 +68,21 @@ namespace EasyFramework
             return item;
         }
 
+        /// <summary>归还前触发 OnReturn，已满时触发 OnDispose。归还后调用者不能继续使用该对象。</summary>
         public void Return(T item)
         {
-            var e = item as IObjectPoolEvent;
-            e?.OnReturn();
-            
             lock (_locker)
             {
-                if (_pool.Count >= MaxSize)
-                {
-                    e?.OnDispose();
-                    return;
-                }
-
                 if (_pool.Contains(item))
                 {
                     FDebug.LogError($"Object pool already contains item {item}");
                     return;
                 }
 
-                _pool.Enqueue(item);
+                var e = item as IObjectPoolEvent;
+                e?.OnReturn();
+                if (_pool.Count < MaxSize) _pool.Enqueue(item);
+                else e?.OnDispose();
             }
         }
 

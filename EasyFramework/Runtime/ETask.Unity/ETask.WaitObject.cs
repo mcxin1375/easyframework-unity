@@ -45,6 +45,7 @@ namespace EasyFramework
 
             protected override void OnTaskResult(ETaskStatus status)
             {
+                _objectTask = null;
                 ObjectPool<WaitObjectTask>.Shared.Return(this);
             }
             

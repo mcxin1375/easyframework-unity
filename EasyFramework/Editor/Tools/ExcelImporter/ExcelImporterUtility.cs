@@ -28,8 +28,8 @@ namespace EasyFramework.Editor
             if (!File.Exists(Path.Combine(source, "EasyFramework.Excel.exe")))
                 throw new FileNotFoundException("包中未找到 Excel 导出器。", source);
 
-            ToolInstaller.Install(source, ToolDirectory);
-            Debug.Log($"EasyFramework.Excel 已安装到：{ToolDirectory}");
+            var (added, updated) = ToolInstaller.Install(source, ToolDirectory);
+            if (added + updated > 0) Debug.Log($"EasyFramework.Excel 已安装到：{ToolDirectory}");
         }
 
         internal static string ResolveConfigPath(string path)
@@ -43,7 +43,7 @@ namespace EasyFramework.Editor
             if (Application.platform != RuntimePlatform.WindowsEditor)
                 throw new PlatformNotSupportedException("EasyFramework.Excel 当前仅提供 Windows x64 工具。");
 
-            if (!IsInstalled) Install();
+            Install();
             var executable = Path.Combine(ToolDirectory, "EasyFramework.Excel.exe");
             var configPath = ResolveConfigPath(settings.configFilePath);
             JObject config;

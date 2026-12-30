@@ -18,6 +18,12 @@ namespace EasyFramework.Editor
         public IPlayerBuilderReport[] ReportExtensions => ToolExtension<IPlayerBuilderReport>.Instances;
         public IPlayerBuilderHandler BuildHandler => ToolExtension<IPlayerBuilderHandler>.Instances?.FirstOrDefault();
 
+        protected override void OnSelfExecuteBefore()
+        {
+            ToolExtension<IPlayerBuilderHandler>.Refresh();
+            ToolExtension<IPlayerBuilderReport>.Refresh();
+        }
+
         protected override void OnSelfExecute() => Build();
 
         private void Build(bool exportAndroidProject = false)
@@ -40,6 +46,7 @@ namespace EasyFramework.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch the active Build Target to Android before exporting the Android project.");
 
+            OnSelfExecuteBefore();
             Build(true);
         }
 

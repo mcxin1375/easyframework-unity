@@ -17,26 +17,31 @@
 
 ## 自定义资源生成
 
-```csharp
-using EasyFramework.Editor;
+例如，在 Editor 程序集中放入以下扩展，准备 `Assets/Res_DLC` 下的预制体并执行工具。输出为 `Assets/Generated/Prefabs.txt`，每行一个资源路径。重复运行会覆盖清单，保留其 Unity 元文件。
 
-internal sealed class GameAssetCreator : IToolEvent<AssetCreator>
+```csharp
+using System;
+using System.IO;
+using System.Linq;
+using EasyFramework.Editor;
+using UnityEditor;
+
+internal sealed class PrefabListCreator : IToolEvent<AssetCreator>
 {
     public int Order => 100;
 
-    public void OnExecuteBefore()
-    {
-        // 清理或准备生成目录。
-    }
-
     public void OnExecute()
     {
-        // 生成项目资源，并通过 AssetDatabase 保存。
-    }
+        const string source = "Assets/Res_DLC";
+        if (!AssetDatabase.IsValidFolder(source))
+            throw new DirectoryNotFoundException(source);
 
-    public void OnExecuteAfter()
-    {
-        // 写入索引或执行生成后的校验。
+        var paths = AssetDatabase.FindAssets("t:Prefab", new[] { source })
+            .Select(AssetDatabase.GUIDToAssetPath)
+            .OrderBy(path => path, StringComparer.Ordinal);
+
+        Directory.CreateDirectory("Assets/Generated");
+        File.WriteAllLines("Assets/Generated/Prefabs.txt", paths);
     }
 }
 ```

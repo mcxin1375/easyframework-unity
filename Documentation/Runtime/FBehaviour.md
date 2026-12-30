@@ -19,6 +19,8 @@ public sealed class GameTick : IFrameworkTick
 
 初始化后调用 `F.Behaviour.Add(tick)`，停止使用时传同一个实例调用 Remove。注册列表在下一次 Update 刷新；不要同时手动驱动已注册对象。ETask 使用自己的 PlayerLoop 驱动。
 
+`FDebug` 的对象重载只在对应级别开启时将消息转成文本。字符串插值会在进入日志方法前求值，热路径中应避免频繁构造日志。
+
 宿主不会逐订阅者捕获异常，模块自行决定回调的异常隔离范围。SceneManager 在逐实例范围记录帧资格求值及 Update / LateUpdate 回调异常，WindowManager 在窗口帧入口统一记录异常；具体范围见 [SceneManager](SceneManager.md)。不要将这些模块和 ETask / Ticker 的异常隔离等同于宿主全部订阅者的隔离。
 
 ## 编辑器调试
@@ -29,6 +31,10 @@ public sealed class GameTick : IFrameworkTick
 
 宿主销毁时输出 `[EasyFramework] OnDestroy`，并通知当前活动列表中的 IFrameworkTick.OnDestroy。移除订阅不会调用该回调，业务需要自行清理移除对象。
 
-当前宿主销毁后不会自动重建，也不会统一销毁所有单例或 ECS World。不要手动销毁宿主后继续使用框架。启动流程放在业务组件中并等待 F.InitializeAsync()。
+在同一轮 Play 中，宿主销毁后不会自动重建，也不会统一销毁所有单例或 ECS World。不要手动销毁宿主后继续使用框架。启动流程放在业务组件中并等待 F.InitializeAsync()。
 
 源码：[FBehaviour.cs](../../EasyFramework/Runtime/FBehaviour.cs)。
+
+### 编辑器连续运行
+
+关闭 Domain Reload 并保留 Scene Reload 时，编辑器每次进入 Play 会重置框架管理器、事件订阅、旧任务调度和 Unity 对象池，再把 ETask 注册到本轮 PlayerLoop。每轮仍由业务显式初始化。项目本身的静态字段、第三方静态事件和自建 World 由业务管理。此行为不改变 Player 中的退出策略。

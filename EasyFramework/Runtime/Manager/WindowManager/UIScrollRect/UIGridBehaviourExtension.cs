@@ -85,51 +85,6 @@ namespace EasyFramework
                     break;
             }
         }
-        // public static void CalculateDynamicItemDisplayRange(this UIGridLayoutGroup uiGridLayoutGroup, out int startIndex, out int endIndex)
-        // {
-        //     startIndex = 0;
-        //     endIndex = -1;
-        //
-        //     var content = uiGridLayoutGroup.rectTransform;
-        //     var viewport = content.parent as RectTransform;
-        //     if (viewport == null)
-        //     {
-        //         Debug.LogWarning("UIGridLayoutGroupEx.CalculateItemDisplayRange: 父容器RectTransform为空");
-        //         return;
-        //     }
-        //     
-        //     // ====== 1. 计算viewport在content局部空间下的矩形范围 ======
-        //     Vector3[] worldCorners = new Vector3[4];
-        //     viewport.GetWorldCorners(worldCorners);
-        //
-        //     // 把viewport的世界坐标转到content的局部坐标
-        //     Vector3 min = content.InverseTransformPoint(worldCorners[0]); // 左下角
-        //     Vector3 max = content.InverseTransformPoint(worldCorners[2]); // 右上角
-        //     Rect viewRect = new Rect(min, max - min);
-        //
-        //     // ====== 2. 遍历posList，计算可见索引 ======
-        //     for (int i = 0; i < uiGridLayoutGroup.ItemPosList.Count; i++)
-        //     {
-        //         Vector2 center = uiGridLayoutGroup.ItemPosList[i];
-        //         Vector2 size = uiGridLayoutGroup.GetItemSize(i);
-        //
-        //         // item 的局部 Rect
-        //         Rect itemRect = new Rect(
-        //             center.x - size.x / 2f,
-        //             center.y - size.y / 2f,
-        //             size.x,
-        //             size.y
-        //         );
-        //
-        //         if (itemRect.Overlaps(viewRect))
-        //         {
-        //             if (endIndex == -1) // 第一次命中
-        //                 startIndex = i;
-        //             endIndex = i;
-        //         }
-        //     }
-        // }
-        
         public static void CalculateDynamicItemSize(this UIGridBehaviour uiGridBehaviour, List<Vector2> sizeList, int itemCount)
         {
             if (!uiGridBehaviour.SRBehaviour.HasSizeDelegate) return;
@@ -275,78 +230,6 @@ namespace EasyFramework
             // 可以在 posList 计算完成后，统一做一次坐标翻转。
         }
 
-        // public static void CalculateDynamicItemPosition(this UIGridLayoutGroup uiGridLayoutGroup, int itemNumber, out Vector2 sizeDelta)
-        // {
-        //     uiGridLayoutGroup.ItemPosList.Clear();
-        //     sizeDelta = Vector2.zero;
-        //
-        //     var gridRect = uiGridLayoutGroup.rectTransform;
-        //     var parentRect = gridRect.parent as RectTransform;
-        //     if (parentRect == null)
-        //     {
-        //         Debug.LogWarning("CalculateDynamicItemPosition: 父容器RectTransform为空");
-        //         return;
-        //     }
-        //
-        //     if (itemNumber <= 0) return;
-        //     
-        //     var padding = uiGridLayoutGroup.padding;
-        //     var spacing = uiGridLayoutGroup.spacing;
-        //
-        //     float parentWidth = parentRect.rect.width;
-        //     float parentHeight = parentRect.rect.height;
-        //
-        //     // 当前排列状态
-        //     float x = padding.left;
-        //     float y = -padding.top;
-        //     float rowMaxHeight = 0f; // 当前行最大高度
-        //     float contentWidth = 0f;
-        //     float contentHeight = 0f;
-        //
-        //     for (int i = 0; i < itemNumber; i++)
-        //     {
-        //         Vector2 itemSize = uiGridLayoutGroup.GetItemSize(i);
-        //
-        //         // 判断当前行是否还能放下该元素（超出宽度则换行）
-        //         if (x + itemSize.x + padding.right > parentWidth && x > padding.left)
-        //         {
-        //             // 换行
-        //             x = padding.left;
-        //             y -= (rowMaxHeight + spacing.y);
-        //             contentHeight += rowMaxHeight + spacing.y;
-        //             rowMaxHeight = 0f;
-        //         }
-        //
-        //         // 计算该 item 的位置（以中心点为基准）
-        //         float centerX = x + itemSize.x / 2f;
-        //         float centerY = y - itemSize.y / 2f;
-        //         uiGridLayoutGroup.ItemPosList.Add(new Vector2(centerX, centerY));
-        //
-        //         // 更新行状态
-        //         x += itemSize.x + spacing.x;
-        //         rowMaxHeight = Mathf.Max(rowMaxHeight, itemSize.y);
-        //
-        //         // 更新内容宽度
-        //         contentWidth = Mathf.Max(contentWidth, x + padding.right);
-        //     }
-        //
-        //     // 最后一行高度加入总内容高度
-        //     contentHeight += rowMaxHeight + padding.bottom;
-        //
-        //     var direction = uiGridLayoutGroup.startAxis == GridLayoutGroup.Axis.Horizontal ? GridLayoutGroup.Axis.Vertical : GridLayoutGroup.Axis.Horizontal;
-        //     if (direction == GridLayoutGroup.Axis.Horizontal)
-        //     {
-        //         // 水平滚动：宽度取内容宽与父宽的最大值，高度强制与父高一致
-        //         sizeDelta.x = Mathf.Max(contentWidth, parentWidth);
-        //         sizeDelta.y = parentHeight;
-        //     }
-        //     else // Vertical
-        //     {
-        //         // 垂直滚动：高度取内容高与父高的最大值，宽度强制与父宽一致
-        //         sizeDelta.y = Mathf.Max(contentHeight, parentHeight);
-        //         sizeDelta.x = parentWidth;
-        //     }
-        // }
 
         public static void CalculateFixedItemDisplayRange(this UIGridBehaviour uiGridBehaviour, int itemCount, out int startIndex, out int endIndex)
         {

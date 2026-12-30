@@ -13,11 +13,13 @@ namespace EasyFramework
 {
     public readonly partial struct ETask
     {
+        /// <summary>主线程 GET，按实时秒重试。失败也可能返回请求，请检查 result，等待后立即读取，后续由框架释放。</summary>
         public static ETask<UnityWebRequest> UnityWebRequest(string url)
         {
             return new ETask<UnityWebRequest>(UnityWebRequestTask.Create(url, out var token), token);
         }
         
+        /// <summary>校验下载并替换目标文件，取消或失败返回 null。请求由框架释放。</summary>
         public static ETask<UnityWebRequest> UnityWebRequestDownload(string url, string file, IHttpReceiver httpReceiver = null, CancellationToken cancellationToken = default, int requestIndex = -1, long length = -1, string md5 = null)
         {
             FDebug.Log($"{url} -> {file}");
@@ -29,9 +31,8 @@ namespace EasyFramework
         {
             private string _url;
             private int _errorRetry;
-            private float _lockTime = 0;
+            private float _retryAt;
 
-            private CancellationToken _cancellationToken;
             private UnityWebRequest _unityWebRequest;
 
             private int MaxRetryCount => EasyFrameworkSettings.Instance.maxRetryCount;
@@ -39,51 +40,33 @@ namespace EasyFramework
             protected override bool OnTaskTick()
             {
                 if (!IsPending) return base.OnTaskTick();
-                if (UnityEngine.Time.time < _lockTime) return true;
+                if (UnityEngine.Time.realtimeSinceStartup < _retryAt) return true;
 
-                if (_unityWebRequest == null)
+                if (_unityWebRequest == null) SendRequest();
+
+                if (!_unityWebRequest.isDone) return true;
+                if (_unityWebRequest.result == UnityEngine.Networking.UnityWebRequest.Result.Success ||
+                    ++_errorRetry >= MaxRetryCount)
                 {
-                    _unityWebRequest = UnityEngine.Networking.UnityWebRequest.Get(_url);
-                    _unityWebRequest.SendWebRequest();
-                }
-
-                if (_unityWebRequest.isDone)
-                {
-                    bool isSuccess = _unityWebRequest.result == UnityEngine.Networking.UnityWebRequest.Result.Success;
-                    // FDebug.Log($"StartRequest：{_url}, {_unityWebRequest.result}");
-                    if (isSuccess)
-                    {
-                        TrySetResult(_unityWebRequest);
-                        return false;
-                    }
-                    else
-                    {
-                        _errorRetry++;
-                        if (_errorRetry >= MaxRetryCount)
-                        {
-                            TrySetResult(_unityWebRequest);
-                            return false;
-                        }
-
-                        _lockTime = UnityEngine.Time.time + EasyFrameworkSettings.Instance.retryDelayMs / 1000.0f;
-                        _unityWebRequest.Dispose();
-                        _unityWebRequest = null;
-                    }
-                }
-
-                if (_cancellationToken.IsCancellationRequested)
-                {
-                    TrySetResult(null);
+                    TrySetResult(_unityWebRequest);
                     return false;
                 }
 
+                _retryAt = UnityEngine.Time.realtimeSinceStartup + EasyFrameworkSettings.Instance.retryDelayMs / 1000f;
+                _unityWebRequest.Dispose();
+                _unityWebRequest = null;
                 return true;
             }
 
             protected override void OnTaskStart()
             {
                 _errorRetry = 0;
-                _lockTime = 0;
+                _retryAt = 0;
+                SendRequest();
+            }
+
+            private void SendRequest()
+            {
                 _unityWebRequest = UnityEngine.Networking.UnityWebRequest.Get(_url);
                 _unityWebRequest.SendWebRequest();
             }
@@ -97,11 +80,10 @@ namespace EasyFramework
                 ObjectPool<UnityWebRequestTask>.Shared.Return(this);
             }
 
-            public static UnityWebRequestTask Create(string url, out Guid token, CancellationToken cancellationToken = default)
+            public static UnityWebRequestTask Create(string url, out Guid token)
             {
                 var task = ObjectPool<UnityWebRequestTask>.Shared.Rent();
                 task._url = url;
-                task._cancellationToken = cancellationToken;
                 task.Start(out token);
                 return task;
             }

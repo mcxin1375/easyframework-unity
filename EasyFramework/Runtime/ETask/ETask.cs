@@ -29,6 +29,9 @@ namespace EasyFramework
         {
 #if UNITY_2022_1_OR_NEWER
             MainThread = new UnityThread();
+#if UNITY_EDITOR
+            F.ResetPlayState += Dispose;
+#endif
 #else
             MainThread = new ETaskThread();
 #endif
@@ -55,7 +58,9 @@ namespace EasyFramework
             Ticker.Dispose();
         }
 
+        /// <summary>按游戏时钟延迟调用一次。保留返回的令牌以提前移除。</summary>
         public static Guid AddTimer(float interval, Action action, ITimerObject obj = null) => Timer.Add(interval, action, obj);
+        /// <summary>按游戏时钟重复调用，返回 false 停止。拥有者 Alive 为 false 时自动移除。</summary>
         public static Guid AddTimer(float interval, Func<bool> timerDelegate, ITimerObject obj = null) => Timer.Add(interval, timerDelegate, obj);
         public static void RemoveTimer(Guid guid) => Timer.Remove(guid);
         
@@ -163,6 +168,7 @@ namespace EasyFramework
             await this;
         }
 
+        /// <summary>消费本次任务，未处理异常交给 EVoidScheduler。调用后不要再次等待。</summary>
         public void Forget()
         {
             InnerForget().Forget();
@@ -172,6 +178,7 @@ namespace EasyFramework
         public static ETask<TResult> FromResult<TResult>(TResult result) => new (result);
 
         /// <summary>Consumes each input once and completes after every input has completed.</summary>
+        /// <summary>消费全部任务并等待所有输入结束。多个失败合并为 AggregateException。</summary>
         public static ETask WhenAll(params ETask[] tasks)
         {
             if (tasks == null) throw new ArgumentNullException(nameof(tasks));

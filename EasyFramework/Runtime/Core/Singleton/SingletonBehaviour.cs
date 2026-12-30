@@ -13,6 +13,17 @@ namespace EasyFramework
     {
         private static Guid _uid = Guid.Empty;
         private static T _instance;
+
+#if UNITY_EDITOR
+        static SingletonBehaviour()
+        {
+            F.ResetPlayState += () =>
+            {
+                _instance = null;
+                _uid = Guid.Empty;
+            };
+        }
+#endif
         public static T Instance
         {
             get

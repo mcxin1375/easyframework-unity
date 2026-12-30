@@ -11,7 +11,7 @@ namespace EasyFramework
     [Serializable]
     public class DLCBuilderVersion : ToolVersion
     {
-        public const string FileName = "DLCBuilderVersion.json";
+        public new const string FileName = "DLCBuilderVersion.json";
         
         public DLCVersion dlcVersion;
         public ToolVersion abBuilderVersion = new();

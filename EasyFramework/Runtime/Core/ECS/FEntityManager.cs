@@ -77,6 +77,7 @@ namespace EasyFramework
             pool.Add(entity, value);
         }
 
+        /// <summary>返回组件引用，只在所属池没有扩容或结构变化时有效。</summary>
         public ref T GetComponent<T>(FEntity entity) where T : struct
         {
             Validate(entity);
@@ -96,25 +97,30 @@ namespace EasyFramework
             return pool != null && pool.Remove(entity.Id);
         }
 
+        /// <summary>借用连续组件数据。遍历期间不要增删组件或销毁实体。</summary>
         public Span<T> GetComponents<T>() where T : struct
         {
             var pool = GetPool<T>();
             return pool == null ? Span<T>.Empty : new Span<T>(pool.Data, 0, pool.Count);
         }
 
+        /// <summary>与同类型组件一一对应。增删组件或销毁实体后需要重新获取。</summary>
         public ReadOnlySpan<FEntity> GetEntities<T>() where T : struct
         {
             var pool = GetPool<T>();
             return pool == null ? ReadOnlySpan<FEntity>.Empty : new ReadOnlySpan<FEntity>(pool.Entities, 0, pool.Count);
         }
 
+        /// <summary>以最小组件池驱动遍历。记录增删请求，在遍历结束后执行。</summary>
         public FQuery<T1, T2> Query<T1, T2>() where T1 : struct where T2 : struct =>
             new(GetPool<T1>(), GetPool<T2>());
 
+        /// <summary>只遍历具备全部组件的实体。遍历结束后再增删组件或销毁实体。</summary>
         public FQuery<T1, T2, T3> Query<T1, T2, T3>()
             where T1 : struct where T2 : struct where T3 : struct =>
             new(GetPool<T1>(), GetPool<T2>(), GetPool<T3>());
 
+        /// <summary>只遍历具备全部组件的实体。遍历结束后再增删组件或销毁实体。</summary>
         public FQuery<T1, T2, T3, T4> Query<T1, T2, T3, T4>()
             where T1 : struct where T2 : struct where T3 : struct where T4 : struct =>
             new(GetPool<T1>(), GetPool<T2>(), GetPool<T3>(), GetPool<T4>());

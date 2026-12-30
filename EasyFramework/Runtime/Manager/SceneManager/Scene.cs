@@ -12,6 +12,7 @@ namespace EasyFramework
 
         public bool IsEnter => SceneManager.Instance.HasEnter(this);
         public bool IsActive => SceneManager.Instance.HasActive(this);
+        /// <summary>供业务查询的活动状态。场景退出不会自动移除计时器，请在退出时主动调用 ETask.RemoveTimer。</summary>
         public virtual bool IsTimerAlive => IsEnter && IsActive;
         protected virtual bool UpdateEnabled => IsEnter && IsActive;
 

@@ -1,5 +1,7 @@
 # SSHUploader
 
+镜像同步会删除远端多余内容，请只配置专用资源目录。`MirrorLocal` 先按 FTP 或 SFTP 登录后的工作目录将相对映射转为绝对路径，再统一比较文件与目录。目录映射包含 `..` 时停止执行。远端返回目录范围以外的条目时中止清理。
+
 `SSHUploader` 调用独立的 `EasyFramework.SSH`，通过 SFTP 或 FTP 将本地目录和文件上传到服务器。它是独立的 `ToolBase<SSHUploader>` 工具，不会自动加入 AssetBuilder；可在 CIBuilder 中按需启用同步或弹窗调用。
 
 ## 安装和运行
@@ -90,3 +92,5 @@ RemotePath: /uploads/DLC
 `MirrorLocal` 会在目录映射的文件上传成功后递归扫描远端目录，删除本地目录中不存在的远端文件，再从最深层开始删除多余目录。只保留本地映射出的文件；本地空目录不会单独创建。此模式会删除远端内容，请确认 `RemotePath` 指向专用资源目录。`AddOnly` 对已存在的远端文件一律跳过；`AddAndOverwrite` 和 `MirrorLocal` 根据文件大小与 UTC 修改时间（精确到秒）判断是否覆盖。上传过程中断时已上传或正在覆盖的文件不会回滚；清理只会在文件上传阶段完整成功后执行。两种入口都经过 `ToolBase` 生命周期。同步调用仅在上传成功后保存版本；弹窗调用在启动成功后保存版本，实际上传结果以命令行窗口为准。
 
 源码：[SSHUploader.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploader.cs)、[SSHUploaderUtility.cs](../../EasyFramework/Editor/Tools/SSHUploader/SSHUploaderUtility.cs)、[SSHUploaderProvider.cs](../../EasyFramework/Editor/Provider/Tools/SSHUploaderProvider.cs)。
+
+镜像比较会统一配置路径与服务器列表中的斜杠、末尾分隔符和当前目录段。若列表包含映射目录本身、上级路径或目录外的条目，工具会中止该目录的清理并报告失败。

@@ -14,12 +14,11 @@ namespace EasyFramework.Editor
         float ColWidth => 120f;
         float RowSpacing => 1f;
 
-        // void ReLoad();
     }
 
     public class ExcelViewerWindow : EditorWindow
     {
-        private FieldInfo[] _arrayFields;
+        private (FieldInfo Table, FieldInfo Array)[] _arrayFields;
         private string[] _options;
         private int _selectedIndex;
 
@@ -43,14 +42,18 @@ namespace EasyFramework.Editor
 
         private void CacheArrayFields()
         {
+            if (_excelViewer.DrawObject == null) return;
             var loaderType = _excelViewer.DrawObject.GetType();
 
             _arrayFields = loaderType
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(f => f.FieldType.IsArray)
+                .Select(f => f.FieldType.IsArray
+                    ? (Table: (FieldInfo)null, Array: f)
+                    : (Table: f, Array: f.FieldType.GetField("Items", BindingFlags.Instance | BindingFlags.Public)))
+                .Where(pair => pair.Array?.FieldType.IsArray == true)
                 .ToArray();
 
-            _options = _arrayFields.Select(f => f.FieldType.GetElementType().Name).ToArray();
+            _options = _arrayFields.Select(pair => pair.Array.FieldType.GetElementType().Name).ToArray();
         }
 
         private void OnGUI()
@@ -62,13 +65,13 @@ namespace EasyFramework.Editor
                 return;
             }
 
-            Array array = null;
-
             EditorGUILayout.BeginHorizontal();
             // 下拉菜单选择类型
             _selectedIndex = EditorGUILayout.Popup("数据类型", _selectedIndex, _options);
             var field = _arrayFields[_selectedIndex];
-            array = field.GetValue(_excelViewer.DrawObject) as Array;
+            var loader = _excelViewer.DrawObject;
+            var owner = field.Table == null ? loader : field.Table.GetValue(loader);
+            var array = owner == null ? null : field.Array.GetValue(owner) as Array;
             EditorGUILayout.LabelField($"数据 ({array?.Length ?? 0} 条)", EditorStyles.boldLabel);
 
             _searchText = EditorGUILayout.TextField(_searchText, GUILayout.Width(200));

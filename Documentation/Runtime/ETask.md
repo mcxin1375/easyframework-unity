@@ -54,11 +54,21 @@ Unity 2022.1+ 使用 UnityThread / PlayerLoop，其他编译分支使用独立�
 
 EVoid 用于无需等待结果的异步入口；通常业务返回 ETask 并 await，仅在 Unity 的 void 入口调用 Forget()。Forget 消费任务后把未处理异常交给 EVoidScheduler.UnobservedTaskException，未订阅时写入 FDebug。OperationCanceledException 默认不报告，可通过 PropagateOperationCanceledException 改变。
 
+## 计时器与队列
+
+计时器使用游戏时间。Action 回调只执行一次，Func 回调返回 true 时继续。可在回调内移除当前令牌并注册下一项，新项从下一次 Tick 开始参与调度。对象实现 `ITimerObject.Alive` 并返回 false 时会被移除。未实现时默认存活，请在退出或禁用时显式调用 `RemoveTimer`。任务和计时器回池前清空对业务对象的引用。
+
+`ETaskQueue.Create()` 默认在线程池开始执行命令，只有回到主线程后才能操作 Unity 对象。`Clear()` 取消命令并允许复用，`Dispose()` 取消命令并注销调度。Dispose 后再提交命令抛出 `ObjectDisposedException`。
+
+普通 `ETask.UnityWebRequest` 的 GET 重试按真实时间等待，`Time.timeScale = 0` 也能结束。检查返回请求的 result，并在下一次让出控制权前复制所需内容。文件下载失败或取消返回 null。
+
+## 调度器维护说明
+
 `ITickerNode` 只提供 `bool OnTick()`，不再提供 `OnRemove`。Ticker 内部用双向链表和 `Dictionary<ITickerNode, Node>` 管理注册；目标按引用身份比较，不调用目标自定义的 Equals / GetHashCode。每次 Add（包括 Action / Func 重载）都使旧注册过期并建立新注册，不是幂等去重；同一目标只有最新注册继续更新。在 tick 中新增或重新注册的节点从下一次 tick 开始。Remove 使当前注册失效，已经选中或开始执行的回调可以完成一次；同一 Ticker 的 Tick 串行执行，递归或并发 Tick 不重复派发。
 
 Ticker 只回收内部 Node，不清理目标对象。TaskAwaiter 的显式 OnTick 仅分派两个分支：IsCompleted 时结束本轮注册、重置基础数据并调用 OnTaskResult，随后返回 false；否则调用 OnTaskTick 推进任务。IsCompleted 表示本轮已消费且生产者/续体交接已经结束，与 awaiter 表示结果就绪的 IsCompleted 含义不同。完成但尚未首次消费的任务停止业务轮询并保留结果；首次 GetResult 重新安排一次 Tick，续体或生产者仍在交接时等待其退出，之后才进入 OnTaskResult。OnTaskResult 是最终完成和回池事件，归还对象池必须是最后一次访问实例的操作。归还后旧调用只返回 false，新租借注册不受影响。后台命令自行扩展 IsCompleted，等队列和执行者放弃本轮引用后才终结，不再增加 CanRecycle 事件。
 
-Ticker 逐节点隔离 OnTick 异常，失败注册退出，后续节点继续；任务轮询抛错会令对应任务以 Faulted 完成。Timer.Tick 出错也不会跳过同次 ETask 调度中的 Ticker.Tick；这不表示 Timer 内部每个定时节点都已逐一隔离。Start 的初始化钩子在发布到 Ticker 前执行。完成、续体注册及结果消费仍通过任务自身的同步协议交接，Node 身份隔离不能替代任务线程同步。
+Ticker 逐节点隔离 OnTick 异常，失败注册退出，后续节点继续；任务轮询抛错会令对应任务以 Faulted 完成。Timer 按节点隔离生存检查和回调中的异常，移除出错的计时器并继续派发。Start 的初始化钩子在发布到 Ticker 前执行。完成、续体注册及结果消费仍通过任务自身的同步协议交接，Node 身份隔离不能替代任务线程同步。
 
 等待续体使用 `IETaskAwaiter.OnCompleted(Action, Guid)`，不再传递单独的 state 参数；自定义实现需要同步更新签名。TaskAwaiter 基类仅保留 Token、Status、异常、续体、消费交接五个实例字段，没有 SyncRoot、生命周期枚举或 CanRecycle。Start 的独占初始化由子类 Create/Begin 保证，不支持同一实例并发或重复启动；初始化结束后才注册 Ticker。完成方以 CAS 取得本轮唯一完成权，先写结果/异常再发布终态，随后原子交接续体；运行中交接不会提前回池。GetResult 先复制结果和异常，再申请单次消费、发布新注册，最后发布消费结束。完成与消费的最终发布之后不再由旧调用访问实例。
 

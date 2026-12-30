@@ -45,7 +45,14 @@ namespace EasyFramework.Tests
             settings.maxCacheNum = 10;
             settings.releaseVersion = null;
             settings.copyToStreamingAssets = false;
-            Redirect(AssetBundleBuilder.Instance, "ProjectPlatformPath", _source);
+            // Optional builders (e.g. HybridCLR) must not read real build output in these tests.
+            foreach (var source in ToolExtension<IDLCBuilderExtension>.GetObjects(true))
+            {
+                if (source is not ITool) continue;
+                var path = source is AssetBundleBuilder ? _source : Path.Combine(_root, source.GetType().Name);
+                Directory.CreateDirectory(path);
+                Redirect(source, "ProjectPlatformPath", path);
+            }
             Redirect(DLCBuilder.Instance, "ProjectPlatformPath", _versions);
             Redirect(DLCBuilder.Instance, "ToolsPlatformPath", Path.Combine(_root, "Tools"));
             var streamingProperty = typeof(EasyFrameworkSettings).GetProperty("StreamingAssetsDLCPath");

@@ -38,6 +38,35 @@ namespace EasyFramework.Tests
             }
         }
 
+        private sealed class PoolItem : IObjectPoolEvent
+        {
+            public int Returns;
+            public void OnReturn() => Returns++;
+        }
+
+        [Test]
+        public void DuplicateReturn_DoesNotRunCleanupTwice()
+        {
+            var pool = ObjectPool<PoolItem>.Shared;
+            pool.Clear();
+            var item = pool.Rent();
+            pool.Return(item);
+            pool.Return(item);
+            Assert.That(item.Returns, Is.EqualTo(1));
+            Assert.That(pool.PooledCount, Is.EqualTo(1));
+            pool.Clear();
+        }
+
+        [Test]
+        public void DisposedQueue_RejectsNewTasksWithoutRetainingCommands()
+        {
+            var queue = NewQueue();
+            queue.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => queue.ExecuteAsync(NewCommand()));
+            Assert.Throws<ObjectDisposedException>(() => queue.ExecuteAsync(() => { }, true));
+            Assert.That(queue.Tasks, Is.Empty);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Cancellation_DoesNotReuseTaskWhileItsCommandStillRuns(bool clear)

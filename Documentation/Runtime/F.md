@@ -26,11 +26,23 @@ public sealed class GameScene : Scene<GameScene>
 
 初始化依次等待 DLCManager 和 AssetBundleLoader 初始化。配置与其他模块通过各自的入口按需创建；`F.Behaviour` 由使用它的模块按需创建。
 
-框架不会自动调用 `F.InitializeAsync()`；Unity 启动回调只设置日志级别。业务必须在使用依赖初始化的模块前主动等待 `await F.InitializeAsync()`。初始化只使用 ETask，每次调用返回各自独立、单次消费的 ETask；成功后重复调用直接完成。请在 Unity 主线程调用初始化入口。
+框架不会自动调用 `F.InitializeAsync()`；Unity 启动回调设置日志级别，编辑器进入新一轮 Play 时还会清理旧运行状态。业务必须在使用依赖初始化的模块前主动等待 `await F.InitializeAsync()`。初始化只使用 ETask，每次调用返回各自独立、单次消费的 ETask；成功后重复调用直接完成。请在 Unity 主线程调用初始化入口。
 
-初始化直接使用静态 EState 的 None、Initializing、Initialized、Exception 状态，不创建 Initialization 对象。首个调用在 try/catch 中执行初始化；失败时记录原异常、进入 Exception 状态并重新抛出。其他调用在 Initializing 时通过各自的 ETask.WaitUntil 等待状态变化；恢复时若状态为 Exception，则抛出新的通用异常 `Exception("F.InitializeAsync Error!")`，原始原因查看初始化日志。
+同一轮初始化共享一次执行。DLC 版本、清单或资源索引失败时，框架在初始化入口记录原异常，所有等待者收到本轮原异常。下一次调用会重新尝试。资源加载器先准备完整索引，校验成功再替换。业务仍需处理单个资源缺失的情况。
 
-失败后下一次调用立即重新尝试初始化。当前实现没有保存异常、等待者计数或轮次隔离；若重试先于旧等待者恢复，旧等待者会继续依据当前全局状态等待或完成，不保证收到先前那轮失败，也不保证各调用收到相同异常实例。DLC 版本或清单失败、资源 Manifest 无效均向上传播。AssetBundleLoader 直接清空并填充内部资源字典，全部条目处理成功后才设置 Manifest；中途失败可能留下部分字典条目，重试时重新清空并填充。失败前已经创建的模块保留，重试复用这些模块；初始化成功也不能替代单个资源存在性检查。
+## 如何判断操作是否成功
+
+| 等待的操作 | 操作结束后 |
+| --- | --- |
+| `F.InitializeAsync()` | 正常返回即可使用已配置的资源系统。失败抛异常。 |
+| `F.WindowManager.OpenAsync<T>()` | 返回非空才可访问窗口。加载冲突、失败或中途关闭返回 null。 |
+| `F.SceneManager.EnterAsync<T>()` | 失败抛异常，业务实例可能已入栈。被新请求替换的待处理请求会取消。 |
+| `F.SceneLoader.LoadSceneAsync(name)` | 返回时场景就绪。缺包或操作失败会抛异常。 |
+| `flow.EnterAsync<T>()` | 流程机会记录异常。需要确认目标已进入时检查 `flow.IsEnter<T>()`。 |
+| `F.DLCManager.UpdateAsync()` | 仅 Success 代表更新成功。在首次加载资源前切换版本。 |
+| `F.Event.InvokeAsync(value)` | 本轮通知结束。订阅者失败会记录并继续，关键业务步骤应直接等待。 |
+
+完整的初始化、带参窗口、异常恢复和成对释放示例见[快速开始](../GettingStarted.md#一次完整调用)。
 
 ## 入口索引
 
