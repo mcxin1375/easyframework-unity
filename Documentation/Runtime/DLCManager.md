@@ -16,6 +16,49 @@
 
 升级旧版时，DLCBuilder 的版本目录和 StreamingAssets 底包目录均从 `DLC` 改为 `ResList`。应重新构建并发布资源，或将需要保留的历史版本按新目录结构迁移并验证；旧底包也需重新复制。详见 [DLCBuilder](../Editor/DLCBuilder.md)。
 
+## 订阅更新进度
+
+内置管理器同时实现 [IDLCProgressSource](../../EasyFramework/Runtime/Manager/DLCManager/DLCUpdateProgress.cs)。`CurrentProgress` 可随时读取最近的快照，`ProgressChanged` 通知后续变化。已有 IDLCManager 实现无需增加成员。以下示例在初始化后、第一次加载业务资源前订阅显式更新。
+
+```csharp
+using EasyFramework;
+
+public static class UpdateEntry
+{
+    public static async ETask<IDLCManager.EResult> UpdateAsync()
+    {
+        await F.InitializeAsync();
+        var manager = F.DLCManager;
+        if (manager is not IDLCProgressSource source) return await manager.UpdateAsync();
+        source.ProgressChanged += ShowProgress;
+        try { return await manager.UpdateAsync(); }
+        finally { source.ProgressChanged -= ShowProgress; }
+    }
+
+    private static void ShowProgress(DLCUpdateProgress p)
+    {
+        if (p.Stage == DLCUpdateStage.Failed)
+            FDebug.LogError($"DLC 更新失败  {p.Error}  {p.FailedResource}");
+        else
+            FDebug.Log($"{p.Stage}  {p.CompletedFiles}/{p.TotalFiles}  {p.Progress:P1}");
+    }
+}
+```
+
+在 Unity 主线程调用更新。实际 UI 建议保存最新快照，在下一次刷新时显示。一个文件可能触发多次通知，避免每次通知都刷新布局或输出日志。订阅者抛错时会记录异常并继续通知其他订阅者。重复发起更新返回 DLCUpdaterError，不覆盖正在执行的进度。重试请等待本轮 UpdateAsync 返回后重新发起。
+
+| 字段 | 说明 |
+| --- | --- |
+| Stage、VersionName | 初始 Idle。按需经过 CheckingVersion、ReadingManifest、Downloading、Verifying、Switching，最终为 Succeeded 或 Failed。并发传输和校验阶段可交替出现。 |
+| IsInitialization | 初始化可能仅准备清单和资源索引。要观察该过程，可在 F.InitializeAsync 前挂接进度事件，初始化完成前不要发起资源请求。Editor 直读时跳过初始化通知。 |
+| CompletedFiles、TotalFiles、CachedFiles | 以物理文件名去重。已完成数包含缓存命中，多个逻辑名映射到同一文件只计一次。 |
+| TotalBytes、DownloadBytes | 本轮计划的内容长度和扣除已验证缓存后的预计下载量。版本与清单文本、重试流量不计入。 |
+| VerifiedBytes、InFlightBytes | 已确认可用的字节和正在传输尚未校验的字节。HttpClient 按数据块更新，UnityWebRequest 按调度 tick 读取原生接收量。 |
+| Progress | 已校验与传输中的字节之和除以总字节。零字节时按文件数计算，成功终态为 1。失败或重试可能使比例回退。100% 不保证版本已切换，最终以 UpdateAsync 的返回值为准。 |
+| Error、FailedResource | 失败类别为 UnsupportedMode、Version、Manifest、InUse、Download、Verification、Index 或 Publication。文件失败时附首个失败的逻辑资源名，其他阶段可为空。 |
+
+单独调用 DownloadAsync 不会开始新一轮更新进度。全量更新复用同一物理文件正在进行的按需请求时，会把其已有字节计入本轮。可直接使用 [DlcExample.UpdateWithProgressAsync](../../Samples~/Runtime/DlcExample.cs) 或打开 [RuntimeWindow](../Editor/RuntimeWindow.md) 观察。
+
 ## 缓存与版本切换
 
 在 Unity 主线程等待 `F.InitializeAsync()` 完成后，使用 `HotUpdate` 模式的 `UpdateAsync` 切换版本。初始化只准备索引，资源仍可按需下载。显式更新等待全部文件校验成功，验证 Bundle 依赖和路径，将配置与清单一同写入后启用新索引，最后清理旧文件。下载、索引解析或写入失败时保留旧版本及其资源。已下载的新版内容可能保留在缓存里，重试时复用。

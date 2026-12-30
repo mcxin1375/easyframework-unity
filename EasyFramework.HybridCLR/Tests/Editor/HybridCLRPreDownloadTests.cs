@@ -195,7 +195,7 @@ namespace EasyFramework.Tests
             protected override ETask<string> LoadTextAsync(string url) => ETask.FromResult(
                 ConfigHelper.ToJson(new DLCVersionInfo { uid = VersionUid, hashFiles = _files.ToArray() }));
 
-            protected override ETask<bool> DownloadFileAsync(string url, string file)
+            protected override ETask<bool> DownloadFileAsync(string url, string file, IHttpReceiver receiver)
             {
                 var name = Path.GetFileName(new Uri(url).AbsolutePath);
                 if (FailDownloads || _resources[name] == FailedResource) return ETask.FromResult(false);

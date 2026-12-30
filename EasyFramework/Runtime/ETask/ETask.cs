@@ -31,6 +31,7 @@ namespace EasyFramework
             MainThread = new UnityThread();
 #if UNITY_EDITOR
             F.ResetPlayState += Dispose;
+            F.ResetPlayState += ETaskTracker.Clear;
 #endif
 #else
             MainThread = new ETaskThread();

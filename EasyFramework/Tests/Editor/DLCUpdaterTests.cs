@@ -56,6 +56,140 @@ namespace EasyFramework.Tests
         }
 
         [Test]
+        public void Progress_ObserverFailureAndReentrantUpdate_DoNotReplaceTheCurrentResult()
+        {
+            EasyFrameworkSettings.Instance.resLoaderMode = EResLoaderMode.StreamingAssets;
+            var manager = new DLCManager();
+            IDLCProgressSource source = manager;
+            int delivered = 0;
+            var nested = IDLCManager.EResult.Success;
+            source.ProgressChanged += _ => throw new InvalidOperationException("Test observer failed.");
+            void Observe(DLCUpdateProgress snapshot)
+            {
+                if (++delivered == 1) nested = manager.UpdateAsync("nested").GetAwaiter().GetResult();
+            }
+            source.ProgressChanged += Observe;
+            Assert.That(source.CurrentProgress.Stage, Is.EqualTo(DLCUpdateStage.Idle));
+            Assert.That(manager.UpdateAsync("original").GetAwaiter().GetResult(), Is.EqualTo(IDLCManager.EResult.DLCUpdaterError));
+            Assert.That(nested, Is.EqualTo(IDLCManager.EResult.DLCUpdaterError));
+            Assert.That(delivered, Is.EqualTo(1));
+            Assert.That(source.CurrentProgress.VersionName, Is.EqualTo("original"));
+            Assert.That(source.CurrentProgress.Stage, Is.EqualTo(DLCUpdateStage.Failed));
+            Assert.That(source.CurrentProgress.Error, Is.EqualTo(DLCUpdateError.UnsupportedMode));
+            source.ProgressChanged -= Observe;
+            manager.UpdateAsync().GetAwaiter().GetResult();
+            Assert.That(delivered, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator Progress_DeduplicatesAliasesAndIncludesPartialTransferBytes() =>
+            AwaitCompletion(Progress_DeduplicatesAliasesAndIncludesPartialTransferBytesAsync());
+
+        private async Task Progress_DeduplicatesAliasesAndIncludesPartialTransferBytesAsync()
+        {
+            var cached = _sandbox.File("Cached.ab", "keep");
+            var transfer = _sandbox.File("Cube.ab", "good");
+            var alias = _sandbox.File("Other.ab", "good");
+            await _sandbox.Initialize(cached, transfer, alias);
+            File.WriteAllText(_sandbox.PathFor(cached), "keep");
+            var history = new List<DLCUpdateProgress>();
+            _sandbox.DownloadGate = new TaskCompletionSource<bool>();
+            var update = ToTask(_sandbox.Updater.UpdateAsync(progress: new DLCUpdateOperation(history.Add, false)));
+            var download = ToTask(_sandbox.Updater.DownloadAsync(alias.resName));
+            var partial = history[^1];
+            _sandbox.DownloadGate.SetResult(true);
+            Assert.That(await update, Is.EqualTo(DLCUpdater.EResult.Success));
+            Assert.That(await download, Is.True);
+            Assert.That(partial.Stage, Is.EqualTo(DLCUpdateStage.Downloading));
+            Assert.That(partial.TotalFiles, Is.EqualTo(2));
+            Assert.That(partial.TotalBytes, Is.EqualTo(8));
+            Assert.That(partial.CachedFiles, Is.EqualTo(1));
+            Assert.That(partial.CompletedFiles, Is.EqualTo(1));
+            Assert.That(partial.DownloadBytes, Is.EqualTo(4));
+            Assert.That(partial.VerifiedBytes, Is.EqualTo(4));
+            Assert.That(partial.InFlightBytes, Is.EqualTo(2));
+            Assert.That(partial.Progress, Is.EqualTo(.75f));
+            Assert.That(history.Exists(item => item.Stage == DLCUpdateStage.Verifying), Is.True);
+            Assert.That(history.Exists(item => item.Stage == DLCUpdateStage.Switching), Is.True);
+            Assert.That(history[^1].Stage, Is.EqualTo(DLCUpdateStage.Succeeded));
+            Assert.That(history[^1].InFlightBytes, Is.Zero);
+            Assert.That(history[^1].VerifiedBytes, Is.EqualTo(8));
+            Assert.That(history[^1].CompletedFiles, Is.EqualTo(2));
+            Assert.That(history[^1].Progress, Is.EqualTo(1f));
+            Assert.That(_sandbox.DownloadCount, Is.EqualTo(1));
+
+            history.Clear();
+            Assert.That(await _sandbox.Updater.UpdateAsync(progress: new DLCUpdateOperation(history.Add, false)), Is.EqualTo(DLCUpdater.EResult.Success));
+            Assert.That(history.Exists(item => item.Stage == DLCUpdateStage.Downloading), Is.False);
+            Assert.That(history[^1].CachedFiles, Is.EqualTo(2));
+            Assert.That(history[^1].DownloadBytes, Is.Zero);
+            Assert.That(_sandbox.DownloadCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Progress_InitializationOnlyCountsIndexAndRetryDoesNotClaimUnverifiedFiles() =>
+            Complete(Progress_InitializationOnlyCountsIndexAndRetryDoesNotClaimUnverifiedFilesAsync());
+
+        private async Task Progress_InitializationOnlyCountsIndexAndRetryDoesNotClaimUnverifiedFilesAsync()
+        {
+            var loader = new AssetBundleLoader();
+            try
+            {
+                var bundle = _sandbox.File("cube.ab", "good");
+                var index = _sandbox.File(AssetBundleManifest.FileName, "{\"abNames\":[\"cube.ab\"]}");
+                _sandbox.ManifestText = ConfigHelper.ToJson(_sandbox.Manifest(bundle, index));
+                var history = new List<DLCUpdateProgress>();
+                var updater = _sandbox.Updater;
+                Assert.That(await updater.UpdateAsync(loader, downloadAll: false, progress: new DLCUpdateOperation(history.Add, true)),
+                    Is.EqualTo(DLCUpdater.EResult.Success));
+                Assert.That(history[^1].IsInitialization, Is.True);
+                Assert.That(history[^1].TotalFiles, Is.EqualTo(1));
+                Assert.That(history[^1].VerifiedBytes, Is.EqualTo(index.length));
+                Assert.That(updater.Exists(bundle.resName), Is.False);
+
+                _sandbox.DownloadContentOverride = "evil";
+                Assert.That(await updater.UpdateAsync(loader, progress: new DLCUpdateOperation(history.Add, false)),
+                    Is.EqualTo(DLCUpdater.EResult.DownloadError));
+                Assert.That(history[^1].Stage, Is.EqualTo(DLCUpdateStage.Failed));
+                Assert.That(history[^1].Error, Is.EqualTo(DLCUpdateError.Verification));
+                Assert.That(history[^1].FailedResource, Is.EqualTo(bundle.resName));
+                Assert.That(history[^1].VerifiedBytes, Is.EqualTo(index.length));
+                Assert.That(history[^1].InFlightBytes, Is.Zero);
+                Assert.That(history[^1].CompletedFiles, Is.EqualTo(1));
+                Assert.That(updater.Exists(bundle.resName), Is.False);
+
+                _sandbox.DownloadContentOverride = null;
+                Assert.That(await updater.UpdateAsync(loader, progress: new DLCUpdateOperation(history.Add, false)),
+                    Is.EqualTo(DLCUpdater.EResult.Success));
+                Assert.That(history[^1].IsInitialization, Is.False);
+                Assert.That(history[^1].CachedFiles, Is.EqualTo(1));
+                Assert.That(history[^1].Error, Is.EqualTo(DLCUpdateError.None));
+                Assert.That(history[^1].FailedResource, Is.Null);
+                Assert.That(history[^1].CompletedFiles, Is.EqualTo(2));
+                Assert.That(_sandbox.DownloadCount, Is.EqualTo(3));
+            }
+            finally { ETask.RemoveTick(loader); }
+        }
+
+        [Test]
+        public void Progress_EmptyPlanHasOneSuccessfulTerminalState() =>
+            Complete(Progress_EmptyPlanHasOneSuccessfulTerminalStateAsync());
+
+        private async Task Progress_EmptyPlanHasOneSuccessfulTerminalStateAsync()
+        {
+            await _sandbox.Initialize();
+            var history = new List<DLCUpdateProgress>();
+            Assert.That(await _sandbox.Updater.UpdateAsync(progress: new DLCUpdateOperation(history.Add, false)),
+                Is.EqualTo(DLCUpdater.EResult.Success));
+            Assert.That(history[0].Stage, Is.EqualTo(DLCUpdateStage.ReadingManifest));
+            Assert.That(history.FindAll(item => item.Stage == DLCUpdateStage.Succeeded).Count, Is.EqualTo(1));
+            Assert.That(history[^1].Progress, Is.EqualTo(1f));
+            Assert.That(history[^1].TotalBytes, Is.Zero);
+            Assert.That(history[^1].TotalFiles, Is.Zero);
+            Assert.That(_sandbox.DownloadCount, Is.Zero);
+        }
+
+        [Test]
         public void Exists_ValidatesLengthAndContentHash() => Complete(Exists_ValidatesLengthAndContentHashAsync());
 
         private async Task Exists_ValidatesLengthAndContentHashAsync()
@@ -451,12 +585,22 @@ namespace EasyFramework.Tests
             EasyFrameworkSettings.Instance.dlcDownloadLog = true;
             _sandbox.DownloadGate = new TaskCompletionSource<bool>();
             var first = ToTask(_sandbox.Updater.DownloadAsync(info.resName));
-            Task<DLCUpdater.EResult> batch = includeBatch ? ToTask(_sandbox.Updater.UpdateAsync()) : null;
+            var history = new List<DLCUpdateProgress>();
+            Task<DLCUpdater.EResult> batch = includeBatch
+                ? ToTask(_sandbox.Updater.UpdateAsync(progress: new DLCUpdateOperation(history.Add, false))) : null;
+            var partial = includeBatch ? history[^1] : default;
             Task<bool> second = includeBatch ? null : ToTask(_sandbox.Updater.DownloadAsync(info.resName));
             var requestsBeforeCompletion = _sandbox.DownloadCount;
             _sandbox.DownloadGate.SetResult(true);
             Assert.That(await first, Is.True);
-            if (includeBatch) Assert.That(await batch, Is.EqualTo(DLCUpdater.EResult.Success));
+            if (includeBatch)
+            {
+                Assert.That(await batch, Is.EqualTo(DLCUpdater.EResult.Success));
+                Assert.That(partial.InFlightBytes, Is.EqualTo(2), "Joining an in-flight download must include bytes already received.");
+                Assert.That(history[^1].CompletedFiles, Is.EqualTo(1));
+                Assert.That(history[^1].VerifiedBytes, Is.EqualTo(info.length));
+                Assert.That(history[^1].InFlightBytes, Is.Zero);
+            }
             else Assert.That(await second, Is.True);
             Assert.That(requestsBeforeCompletion, Is.EqualTo(1));
             Assert.That(_sandbox.DownloadCount, Is.EqualTo(1));
@@ -713,12 +857,15 @@ namespace EasyFramework.Tests
                 return ManifestText;
             }
 
-            private async ETask<bool> Download(string url, string file)
+            private async ETask<bool> Download(string url, string file, IHttpReceiver receiver)
             {
                 DownloadCount++;
-                if (DownloadGate != null && !await DownloadGate.Task) return false;
                 var fileName = Path.GetFileName(new Uri(url).AbsolutePath);
                 var content = _contents[fileName];
+                var length = (ulong)Encoding.UTF8.GetByteCount(content);
+                receiver.OnProgress(-1, length / 2);
+                if (DownloadGate != null && !await DownloadGate.Task) return false;
+                receiver.OnProgress(-1, length);
                 System.IO.File.WriteAllText(file, DownloadContentOverride ?? content);
                 return true;
             }
@@ -735,7 +882,8 @@ namespace EasyFramework.Tests
                 protected override string VersionUid => _sandbox.Uid;
                 protected override string ServerUrl => _sandbox.ServerUrl;
                 protected override ETask<string> LoadTextAsync(string url) => _sandbox.FetchManifest(url);
-                protected override ETask<bool> DownloadFileAsync(string url, string file) => _sandbox.Download(url, file);
+                protected override ETask<bool> DownloadFileAsync(string url, string file, IHttpReceiver receiver)
+                    => _sandbox.Download(url, file, receiver);
             }
 
             public void Dispose()

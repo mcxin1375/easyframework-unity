@@ -46,6 +46,9 @@ namespace EasyFramework
                 _continuation = null;
                 Error = null;
                 _consumed = 0;
+#if UNITY_EDITOR
+                if (ETaskTracker.Enabled) ETaskTracker.Track(this, token);
+#endif
                 try { OnTaskStart(); }
                 catch (Exception error) { TrySetException(error); }
                 AddTick(this);
@@ -125,6 +128,9 @@ namespace EasyFramework
                 Error = error == null ? null : ExceptionDispatchInfo.Capture(error);
                 Volatile.Write(ref Status, error == null ? ETaskStatusValue.Succeeded
                     : error is OperationCanceledException ? ETaskStatusValue.Canceled : ETaskStatusValue.Faulted);
+#if UNITY_EDITOR
+                if (ETaskTracker.Enabled) ETaskTracker.Complete(Token, (ETaskStatus)Status);
+#endif
                 var continuation = Interlocked.Exchange(ref _continuation, HandingOff);
                 if (continuation == null)
                 {
@@ -165,6 +171,9 @@ namespace EasyFramework
             {
                 if (Interlocked.CompareExchange(ref _consumed, 1, 0) != 0)
                     throw new InvalidOperationException("A task can only be consumed once.");
+#if UNITY_EDITOR
+                if (ETaskTracker.Enabled) ETaskTracker.Consume(Token);
+#endif
                 AddTick(this);
                 // Tick must not recycle the source before the new registration is published.
                 Volatile.Write(ref _consumed, 2);

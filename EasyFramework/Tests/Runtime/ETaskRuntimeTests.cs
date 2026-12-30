@@ -16,6 +16,35 @@ namespace EasyFramework.Tests
             public bool IsCompleted => true;
         }
 
+        private sealed class Transfer : IHttpReceiver
+        {
+            public ulong Bytes;
+            public void OnProgress(int requestIndex, ulong bytesReceived) => Bytes = bytesReceived;
+        }
+
+        [UnityTest]
+        public IEnumerator WebRequest_ReportsReceivedBytesAndReleasesTheObserver()
+        {
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.File.WriteAllBytes(path, new byte[4096]);
+                var observer = new Transfer();
+                var task = ETask.UnityWebRequest(new System.Uri(path).AbsoluteUri, observer);
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                var source = typeof(ETask<UnityEngine.Networking.UnityWebRequest>).GetField("_source", flags).GetValue(task);
+                float deadline = Time.realtimeSinceStartup + 5;
+                while (!task.GetAwaiter().IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(task.GetAwaiter().IsCompleted, Is.True);
+                Assert.That(task.GetAwaiter().GetResult().result, Is.EqualTo(UnityEngine.Networking.UnityWebRequest.Result.Success));
+                Assert.That(observer.Bytes, Is.EqualTo(4096));
+                yield return null;
+                yield return null;
+                Assert.That(source.GetType().GetField("_receiver", flags).GetValue(source), Is.Null);
+            }
+            finally { System.IO.File.Delete(path); }
+        }
+
         [UnityTest]
         public IEnumerator CompletedWaitObject_DropsItsReferenceWhenRecycled()
         {

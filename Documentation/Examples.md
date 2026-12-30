@@ -22,7 +22,7 @@
 | [ShaderExample.cs](../Samples~/Runtime/ShaderExample.cs) | Shader 资源同步 / 异步加载和按名查询 |
 | [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 鼠标和触摸事件订阅与解绑，兼容新旧输入系统 |
 | [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 使用 ETask 的 UnityWebRequest 适配器读取文本和下载文件。GET 失败返回 null，下载失败或取消返回 false，进度按请求索引累计字节 |
-| [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
+| [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | DLC 更新、进度回调与订阅清理、文件查询 |
 | [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `FHybridCLR.Manager` 入口，引用 `EasyFramework.HybridCLR` |
 | [WorldExample.cs](../Samples~/Runtime/WorldExample.cs) | 项目按需创建、驱动和销毁 World，遍历两个结构体组件 |
 | [ProfilerExample.cs](../Samples~/Runtime/ProfilerExample.cs) | 显式启动与隐藏性能面板 |

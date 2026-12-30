@@ -1,5 +1,10 @@
 # 更新日志
 
+## 未发布
+
+- [RuntimeWindow](Documentation/Editor/RuntimeWindow.md) 增加仅在 Editor 编译的 ETask Tracker，支持按类型筛选、查看完成未消费任务及按需采集创建堆栈。默认关闭。
+- [DLCManager](Documentation/Runtime/DLCManager.md) 通过可选的 `IDLCProgressSource` 提供初始化和更新进度、缓存命中、传输与校验字节、失败类别及资源名。原有更新接口与返回值保持不变。RuntimeWindow 和 DlcExample 已接入。
+
 ## [1.0.10] - 2026-12-30
 
 ### 新增

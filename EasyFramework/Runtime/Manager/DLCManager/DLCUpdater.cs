@@ -35,7 +35,7 @@ namespace EasyFramework
 
         private readonly string _dlcPath;
         private readonly SemaphoreSlim _downloadSlots;
-        private readonly Dictionary<string, Task<string>> _downloads = new();
+        private readonly Dictionary<string, FileDownload> _downloads = new();
         private string _currentServerUrl;
 
         public DLCUpdater() : this(EasyFrameworkSettings.Instance.DLCPath, EasyFrameworkSettings.Instance.downloadParallel) { }
@@ -46,8 +46,9 @@ namespace EasyFramework
             _downloadSlots = new SemaphoreSlim(Math.Max(1, parallel));
         }
 
-        public ETask<EResult> UpdateAsync(AssetBundleLoader loader = null, DLCVersion version = null, bool downloadAll = true)
-            => ActivateAsync(null, downloadAll, loader, version);
+        public ETask<EResult> UpdateAsync(AssetBundleLoader loader = null, DLCVersion version = null,
+            bool downloadAll = true, DLCUpdateOperation progress = null)
+            => ActivateAsync(null, downloadAll, loader, version, progress);
 
         public string GetResServerUrl(string resName)
         {
@@ -84,57 +85,102 @@ namespace EasyFramework
             return VersionInfo == versionInfo ? file : string.Empty;
         }
 
-        public async ETask<bool> InitializeAsync(string url = null) =>
-            await ActivateAsync(url, false, null, null) == EResult.Success;
+        public async ETask<bool> InitializeAsync(string url = null, DLCUpdateOperation progress = null) =>
+            await ActivateAsync(url, false, null, null, progress) == EResult.Success;
 
-        private async ETask<EResult> ActivateAsync(string url, bool downloadAll, AssetBundleLoader loader, DLCVersion version)
+        private async ETask<EResult> ActivateAsync(string url, bool downloadAll, AssetBundleLoader loader,
+            DLCVersion version, DLCUpdateOperation progress)
         {
+            var error = DLCUpdateError.Manifest;
+            EResult Fail(DLCUpdateError reason)
+            {
+                progress?.Fail(reason);
+                return reason == DLCUpdateError.Download ? EResult.DownloadError : EResult.VersionError;
+            }
+
             try
             {
+                progress?.Report(DLCUpdateStage.ReadingManifest);
                 var previous = VersionInfo;
                 var uid = version?.dlcVersionInfoUid ?? VersionUid;
                 var server = version == null ? ServerUrl : DLCHelper.GetDLCResListURL(version.versionName);
                 var candidate = await ReadManifestAsync(uid, server, url);
-                if (candidate == null) return EResult.VersionError;
+                if (candidate == null) return Fail(DLCUpdateError.Manifest);
 
                 // 同一版本可在运行时补全文件。不同版本只在业务加载前或完全释放后切换。
                 bool replaceIndex = loader != null && (candidate != previous || loader.Manifest == null);
-                if (replaceIndex && !loader.CanChangeVersion) return EResult.VersionError;
-                if (downloadAll)
-                {
-                    var tasks = new List<Task<string>>(candidate.hashFiles.Length);
-                    foreach (var info in candidate.hashFiles) tasks.Add(GetOrDownloadAsync(info, server));
-                    var files = await Task.WhenAll(tasks);
-                    if (files.Any(string.IsNullOrEmpty)) return EResult.DownloadError;
-                }
+                if (replaceIndex && !loader.CanChangeVersion) return Fail(DLCUpdateError.InUse);
+                var indexFile = replaceIndex ? candidate.GetFileInfo(AssetBundleManifest.FileName) : null;
+                if (replaceIndex && indexFile == null) return Fail(DLCUpdateError.Index);
+                error = DLCUpdateError.Download;
+                if ((downloadAll || replaceIndex) &&
+                    !await PrepareFilesAsync(downloadAll ? candidate.hashFiles : new[] { indexFile }, server, progress))
+                    return Fail(DLCUpdateError.Download);
 
+                // 观察者可在回调中发起业务加载，因此最后一次占用检查必须放在通知之后。
+                progress?.Report(DLCUpdateStage.Switching);
                 if (replaceIndex)
                 {
-                    var file = candidate.GetFileInfo(AssetBundleManifest.FileName);
-                    if (file == null) return EResult.VersionError;
-                    var path = downloadAll ? Path.Combine(_dlcPath, file.fileName) : await GetOrDownloadAsync(file, server);
-                    if (string.IsNullOrEmpty(path)) return EResult.DownloadError;
+                    error = DLCUpdateError.Index;
+                    var path = Path.Combine(_dlcPath, indexFile.fileName);
                     var index = AssetBundleLoader.PrepareIndex(File.ReadAllText(path), _dlcPath, candidate.GetFileName);
-                    if (previous != VersionInfo || !loader.CanChangeVersion) return EResult.VersionError;
+                    if (previous != VersionInfo || !loader.CanChangeVersion) return Fail(DLCUpdateError.InUse);
+                    error = DLCUpdateError.Publication;
                     Publish(candidate, server, version);
                     loader.ApplyIndex(index);
                 }
                 else
                 {
                     if (previous != VersionInfo || version == null && (uid != VersionUid || server != ServerUrl))
-                        return EResult.VersionError;
-                    if (candidate == previous && server == _currentServerUrl && version == null) return EResult.Success;
+                        return Fail(DLCUpdateError.InUse);
+                    if (candidate == previous && server == _currentServerUrl && version == null)
+                    {
+                        progress?.Report(DLCUpdateStage.Succeeded);
+                        return EResult.Success;
+                    }
+                    error = DLCUpdateError.Publication;
                     Publish(candidate, server, version);
                 }
 
                 DeleteUnversionedFiles();
+                progress?.Report(DLCUpdateStage.Succeeded);
                 return EResult.Success;
             }
             catch (Exception e)
             {
                 FDebug.LogException(e);
-                return EResult.VersionError;
+                return Fail(error);
             }
+        }
+
+        private async Task<bool> PrepareFilesAsync(HashFileInfo[] files, string server, DLCUpdateOperation progress)
+        {
+            // 注册完整计划后才启动传输，避免同步完成的请求导致总量来回变化。
+            var names = new HashSet<string>();
+            var pending = new List<HashFileInfo>();
+            foreach (var info in files)
+            {
+                if (!names.Add(info.fileName)) continue;
+                if (progress != null)
+                {
+                    progress.TotalFiles++;
+                    progress.TotalBytes = checked(progress.TotalBytes + info.length);
+                }
+                if (IsValidFile(Path.Combine(_dlcPath, info.fileName), info))
+                    progress?.CompleteFile(info, true);
+                else
+                    pending.Add(info);
+            }
+
+            if (pending.Count == 0)
+            {
+                progress?.Report(DLCUpdateStage.Verifying);
+                return true;
+            }
+            progress?.Report(DLCUpdateStage.Downloading);
+            var tasks = new List<Task<string>>(pending.Count);
+            foreach (var info in pending) tasks.Add(GetOrDownloadAsync(info, server, progress, cacheChecked: true));
+            return !(await Task.WhenAll(tasks)).Any(string.IsNullOrEmpty);
         }
 
         private async ETask<DLCVersionInfo> ReadManifestAsync(string uid, string server, string url)
@@ -242,24 +288,72 @@ namespace EasyFramework
             catch (Exception e) { FDebug.LogException(e); return false; }
         }
 
-        private Task<string> GetOrDownloadAsync(HashFileInfo info, string serverUrl)
+        // 同一个物理文件可先由按需加载发起，再被整版更新加入。
+        private sealed class FileDownload : TaskCompletionSource<string>, IHttpReceiver
+        {
+            private DLCUpdateOperation _progress;
+            private readonly HashFileInfo _file;
+            private long _received;
+
+            public FileDownload(HashFileInfo file) => _file = file;
+
+            public void Track(DLCUpdateOperation progress)
+            {
+                if (progress == null) return;
+                _progress = progress;
+                progress.InFlightBytes += _received;
+                if (_received > 0) progress.Report(DLCUpdateStage.Downloading);
+            }
+
+            public void OnProgress(int requestIndex, ulong bytesReceived)
+            {
+                var bytes = (long)Math.Min(bytesReceived, (ulong)_file.length);
+                var delta = bytes - _received;
+                _received = bytes;
+                if (_progress == null || delta == 0) return;
+                _progress.InFlightBytes += delta;
+                _progress.Report(DLCUpdateStage.Downloading);
+            }
+
+            public void Verifying() => _progress?.Report(DLCUpdateStage.Verifying);
+
+            public void Finish(string result, bool cached, DLCUpdateError error)
+            {
+                if (_progress != null)
+                {
+                    _progress.InFlightBytes -= _received;
+                    _progress.CompleteFile(_file, cached, error);
+                    if (error == DLCUpdateError.None) _progress.Report(DLCUpdateStage.Verifying);
+                }
+                TrySetResult(result);
+            }
+        }
+
+        private Task<string> GetOrDownloadAsync(HashFileInfo info, string serverUrl,
+            DLCUpdateOperation progress = null, bool cacheChecked = false)
         {
             var file = Path.Combine(_dlcPath, info.fileName);
-            if (IsValidFile(file, info)) return Task.FromResult(file);
-            TaskCompletionSource<string> completion;
+            if (!cacheChecked && IsValidFile(file, info)) return Task.FromResult(file);
+            FileDownload completion;
+            bool start;
             lock (_downloads)
             {
-                if (_downloads.TryGetValue(file, out var task)) return task;
-                completion = new TaskCompletionSource<string>();
-                _downloads.Add(file, completion.Task);
+                start = !_downloads.TryGetValue(file, out completion);
+                if (start)
+                {
+                    completion = new FileDownload(info);
+                    _downloads.Add(file, completion);
+                }
             }
-            _ = DownloadAsync(info, serverUrl, file, completion);
+            completion.Track(progress);
+            if (start) _ = DownloadAsync(info, serverUrl, file, completion);
             return completion.Task;
         }
 
-        private async Task DownloadAsync(HashFileInfo info, string serverUrl, string file, TaskCompletionSource<string> completion)
+        private async Task DownloadAsync(HashFileInfo info, string serverUrl, string file, FileDownload completion)
         {
             var result = string.Empty;
+            var error = DLCUpdateError.Download;
             string tempFile = null;
             await _downloadSlots.WaitAsync();
             try
@@ -271,11 +365,15 @@ namespace EasyFramework
                     bool streamingAssets = EasyFrameworkSettings.Instance.resLoaderMode == EResLoaderMode.StreamingAssets;
                     long start = Stopwatch.GetTimestamp();
                     bool success = streamingAssets
-                        ? await DownloadWithUnityWebRequestAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile)
-                        : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile);
+                        ? await DownloadWithUnityWebRequestAsync($"{EasyFrameworkSettings.Instance.StreamingAssetsDLCPath}/{info.fileName}", tempFile, completion)
+                        : await DownloadFileAsync($"{serverUrl}/{info.fileName}", tempFile, completion);
                     long elapsed = Stopwatch.GetTimestamp() - start;
-                    if (success && IsValidFile(tempFile, info))
+                    if (success)
                     {
+                        error = DLCUpdateError.Verification;
+                        completion.Verifying();
+                        if (!IsValidFile(tempFile, info)) return;
+                        error = DLCUpdateError.Publication;
                         FileHelper.ReplaceFileFromTemp(tempFile, file);
                         result = file;
                         if (EasyFrameworkSettings.Instance.dlcDownloadLog)
@@ -289,13 +387,13 @@ namespace EasyFramework
                 FileHelper.DeleteFile(tempFile);
                 _downloadSlots.Release();
                 lock (_downloads) _downloads.Remove(file);
-                completion.TrySetResult(result);
+                completion.Finish(result, tempFile == null, string.IsNullOrEmpty(result) ? error : DLCUpdateError.None);
             }
         }
 
-        private static async ETask<bool> DownloadWithUnityWebRequestAsync(string url, string file)
+        private static async ETask<bool> DownloadWithUnityWebRequestAsync(string url, string file, IHttpReceiver receiver)
         {
-            var request = await ETask.UnityWebRequest(url);
+            var request = await ETask.UnityWebRequest(url, receiver);
             if (request == null || request.result != UnityWebRequest.Result.Success) return false;
             File.WriteAllBytes(file, request.downloadHandler.data);
             return true;
@@ -311,12 +409,12 @@ namespace EasyFramework
             return request.downloadHandler.text;
         }
 
-        protected virtual ETask<bool> DownloadFileAsync(string url, string file)
+        protected virtual ETask<bool> DownloadFileAsync(string url, string file, IHttpReceiver receiver)
         {
 #if UNITY_WEBGL
-            return DownloadWithUnityWebRequestAsync(url, file);
+            return DownloadWithUnityWebRequestAsync(url, file, receiver);
 #else
-            return Singleton<HttpClient>.Instance.DownloadAsync(url, file);
+            return Singleton<HttpClient>.Instance.DownloadAsync(url, file, httpReceiver: receiver);
 #endif
         }
     }

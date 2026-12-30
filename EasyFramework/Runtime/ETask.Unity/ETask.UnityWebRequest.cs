@@ -14,9 +14,11 @@ namespace EasyFramework
     public readonly partial struct ETask
     {
         /// <summary>主线程 GET，按实时秒重试。失败也可能返回请求，请检查 result，等待后立即读取，后续由框架释放。</summary>
-        public static ETask<UnityWebRequest> UnityWebRequest(string url)
+        public static ETask<UnityWebRequest> UnityWebRequest(string url) => UnityWebRequest(url, null);
+
+        internal static ETask<UnityWebRequest> UnityWebRequest(string url, IHttpReceiver receiver)
         {
-            return new ETask<UnityWebRequest>(UnityWebRequestTask.Create(url, out var token), token);
+            return new ETask<UnityWebRequest>(UnityWebRequestTask.Create(url, receiver, out var token), token);
         }
         
         /// <summary>校验下载并替换目标文件，取消或失败返回 null。请求由框架释放。</summary>
@@ -32,6 +34,7 @@ namespace EasyFramework
             private string _url;
             private int _errorRetry;
             private float _retryAt;
+            private IHttpReceiver _receiver;
 
             private UnityWebRequest _unityWebRequest;
 
@@ -44,6 +47,7 @@ namespace EasyFramework
 
                 if (_unityWebRequest == null) SendRequest();
 
+                _receiver?.OnProgress(-1, _unityWebRequest.downloadedBytes);
                 if (!_unityWebRequest.isDone) return true;
                 if (_unityWebRequest.result == UnityEngine.Networking.UnityWebRequest.Result.Success ||
                     ++_errorRetry >= MaxRetryCount)
@@ -74,16 +78,18 @@ namespace EasyFramework
             protected override void OnTaskResult(ETaskStatus status)
             {
                 _url = string.Empty;
+                _receiver = null;
                 _unityWebRequest?.Dispose();
                 _unityWebRequest = null;
 
                 ObjectPool<UnityWebRequestTask>.Shared.Return(this);
             }
 
-            public static UnityWebRequestTask Create(string url, out Guid token)
+            public static UnityWebRequestTask Create(string url, IHttpReceiver receiver, out Guid token)
             {
                 var task = ObjectPool<UnityWebRequestTask>.Shared.Rent();
                 task._url = url;
+                task._receiver = receiver;
                 task.Start(out token);
                 return task;
             }

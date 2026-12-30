@@ -21,6 +21,18 @@ namespace EasyFramework.Samples.Modules
             return await F.DLCManager.UpdateAsync(version);
         }
 
+        // 在业务首次加载资源前调用。进度是文件准备比例，版本启用仍以返回结果为准。
+        public static async ETask<IDLCManager.EResult> UpdateWithProgressAsync(Action<DLCUpdateProgress> onProgress)
+        {
+            if (onProgress == null) throw new ArgumentNullException(nameof(onProgress));
+            await F.InitializeAsync();
+            var manager = F.DLCManager;
+            if (manager is not IDLCProgressSource source) return await manager.UpdateAsync();
+            source.ProgressChanged += onProgress;
+            try { return await manager.UpdateAsync(); }
+            finally { source.ProgressChanged -= onProgress; }
+        }
+
         // 以下查询和直接下载入口在初始化后调用；Exists 同时校验清单长度与 MD5。
         public static bool Exists(string resourceName) => F.DLCManager.Exists(resourceName);
         public static string GetFileName(string resourceName) => F.DLCManager.GetFileName(resourceName);

@@ -36,7 +36,9 @@ namespace EasyFramework
 
         public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine
         {
-            // Log.Info($"EasyTaskMethodBuilder Start: {_token}");
+#if UNITY_EDITOR
+            if (ETaskTracker.Enabled) ETaskTracker.SetStateMachine(_token, typeof(TStateMachine));
+#endif
             stateMachine.MoveNext();
         }
 
@@ -91,6 +93,9 @@ namespace EasyFramework
 
         public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine
         {
+#if UNITY_EDITOR
+            if (ETaskTracker.Enabled) ETaskTracker.SetStateMachine(_token, typeof(TStateMachine));
+#endif
             stateMachine.MoveNext();
         }
 

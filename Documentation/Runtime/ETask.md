@@ -54,6 +54,12 @@ Unity 2022.1+ 使用 UnityThread / PlayerLoop，其他编译分支使用独立�
 
 EVoid 用于无需等待结果的异步入口；通常业务返回 ETask 并 await，仅在 Unity 的 void 入口调用 Forget()。Forget 消费任务后把未处理异常交给 EVoidScheduler.UnobservedTaskException，未订阅时写入 FDebug。OperationCanceledException 默认不报告，可通过 PropagateOperationCanceledException 改变。
 
+## Editor 任务跟踪
+
+从 `EasyFramework/Windows/RuntimeWindow` 的 [ETask Tracker](../Editor/RuntimeWindow.md) 开启跟踪。可以先创建一个 `ETaskCompletionSource<int>`，保留其引用，观察等待状态。调用 `SetResult(42)` 后应显示完成未消费，首次读取结果后记录消失。面板只读取跟踪元数据，不会调用任务的 GetResult。
+
+覆盖基于 `ETask.TaskAwaiter` 的任务源，包括 async ETask、ETaskCompletionSource 和框架的池化等待器。CompletedTask、FromResult、独立实现 IETaskAwaiter 且未继承 TaskAwaiter 的任务不产生记录。Preserve 消费原任务后，共享结果后续被读取的次数不在记录范围内。详细堆栈仅在 Editor 开启采集后生成。
+
 ## 计时器与队列
 
 计时器使用游戏时间。Action 回调只执行一次，Func 回调返回 true 时继续。可在回调内移除当前令牌并注册下一项，新项从下一次 Tick 开始参与调度。对象实现 `ITimerObject.Alive` 并返回 false 时会被移除。未实现时默认存活，请在退出或禁用时显式调用 `RemoveTimer`。任务和计时器回池前清空对业务对象的引用。

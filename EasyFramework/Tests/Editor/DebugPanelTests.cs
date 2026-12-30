@@ -14,6 +14,63 @@ namespace EasyFramework.Tests
     public class DebugPanelTests
     {
         [UnityTest]
+        public IEnumerator ProgressTabs_DrawWithoutCreatingServicesOrConsumingTasks()
+        {
+            var fields = new[]
+            {
+                typeof(Singleton<DLCManager>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
+                typeof(Singleton<DLCUpdater>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static),
+                typeof(Singleton<AssetBundleLoader>).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static)
+            };
+            var previous = Array.ConvertAll(fields, field => field.GetValue(null));
+            var enabled = ETaskTracker.Enabled;
+            var capture = ETaskTracker.CaptureStackTrace;
+            var window = ScriptableObject.CreateInstance<DebugPanelTestWindow>();
+            ETaskCompletionSource<int> source = null;
+            try
+            {
+                foreach (var field in fields) field.SetValue(null, null);
+                window.Show();
+                yield return window.DrawTab(4);
+                Assert.That(DLCManager.HasInstance(), Is.False);
+                Assert.That(DLCUpdater.HasInstance(), Is.False);
+                Assert.That(AssetBundleLoader.HasInstance(), Is.False);
+
+                var manager = new DLCManager();
+                fields[0].SetValue(null, manager);
+                var progress = new DLCUpdateOperation(value =>
+                    typeof(DLCManager).GetProperty(nameof(DLCManager.CurrentProgress)).SetValue(manager, value), false, "test");
+                progress.TotalFiles = 2;
+                progress.TotalBytes = 256;
+                progress.InFlightBytes = 64;
+                progress.Report(DLCUpdateStage.Downloading);
+                yield return window.DrawTab(4);
+                Assert.That(manager.CurrentProgress.Progress, Is.EqualTo(0.25f));
+                progress.Fail(DLCUpdateError.Download);
+                yield return window.DrawTab(4);
+                Assert.That(DLCUpdater.HasInstance(), Is.False);
+                Assert.That(AssetBundleLoader.HasInstance(), Is.False);
+
+                ETaskTracker.Enabled = true;
+                ETaskTracker.CaptureStackTrace = true;
+                source = new ETaskCompletionSource<int>();
+                yield return window.DrawTab(3);
+                source.SetResult(42);
+                yield return window.DrawTab(3);
+                Assert.That(source.Task.GetAwaiter().GetResult(), Is.EqualTo(42));
+                source = null;
+            }
+            finally
+            {
+                window.Close();
+                ETaskTracker.CaptureStackTrace = capture;
+                ETaskTracker.Enabled = enabled;
+                for (int i = 0; i < fields.Length; i++) fields[i].SetValue(null, previous[i]);
+                if (source != null && source.TrySetResult(0)) source.Task.Forget();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EditMode_RepaintDoesNotCreateRuntimeInstancesOrSceneObjects()
         {
             Assert.That(Application.isPlaying, Is.False);
@@ -104,11 +161,27 @@ namespace EasyFramework.Tests
     public class DebugPanelTestWindow : EditorWindow
     {
         private RuntimeWindow _runtimeWindow;
+        private static readonly FieldInfo SelectedTab = typeof(RuntimeWindow)
+            .GetField("_selectedTab", BindingFlags.NonPublic | BindingFlags.Instance);
         private static readonly MethodInfo RuntimeWindowOnGUI = typeof(RuntimeWindow)
             .GetMethod("OnGUI", BindingFlags.NonPublic | BindingFlags.Instance);
         public bool DrewLayout { get; private set; }
         public bool DrewRepaint { get; private set; }
         public Exception Failure { get; private set; }
+
+        public IEnumerator DrawTab(int tab)
+        {
+            _runtimeWindow ??= ScriptableObject.CreateInstance<RuntimeWindow>();
+            SelectedTab.SetValue(_runtimeWindow, tab);
+            DrewLayout = DrewRepaint = false;
+            for (int i = 0; i < 30 && (!DrewLayout || !DrewRepaint) && Failure == null; i++)
+            {
+                Repaint();
+                yield return null;
+            }
+            Assert.That(Failure, Is.Null);
+            Assert.That(DrewLayout && DrewRepaint, Is.True);
+        }
 
         private void OnGUI()
         {
