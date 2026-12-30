@@ -22,6 +22,26 @@ namespace EasyFramework
         public const string UIName = "[EasyFramework-UI]";
 
         internal static Action<Camera> ConfigureUICamera;
+#if !ENABLE_LEGACY_INPUT_MANAGER
+        internal static Action<EventSystem> ConfigureInputModule;
+
+        internal static void PrepareInputModule(EventSystem system)
+        {
+            // EventSystem 会逐个更新所有启用的模块，即便它们不是当前选中模块。
+            bool hasCustomModule = false;
+            foreach (var module in system.GetComponents<BaseInputModule>())
+            {
+                if (module.GetType() == typeof(StandaloneInputModule))
+                    module.enabled = false;
+                else if (module.enabled)
+                    hasCustomModule = true;
+            }
+
+            if (hasCustomModule) return;
+            if (ConfigureInputModule != null) ConfigureInputModule(system);
+            else FDebug.LogWarning("UIRoot 没有可用的输入模块，请检查 com.unity.inputsystem 和 Active Input Handling。");
+        }
+#endif
         
         private static UIRootBehaviour _instance;
         public static UIRootBehaviour Instance
@@ -74,6 +94,9 @@ namespace EasyFramework
                 _uiLayerDict.Add(uiLayerBehaviour.Layer, uiLayerBehaviour);
             }
             
+#if !ENABLE_LEGACY_INPUT_MANAGER
+            PrepareInputModule(eventSystem);
+#endif
             var eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
             foreach (var es in eventSystems)
             {

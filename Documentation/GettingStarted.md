@@ -41,12 +41,14 @@ https://github.com/mcxin1375/easyframework-unity.git#dev
 
 此地址安装 `dev` 分支；省略 `#dev` 时使用仓库默认分支，版本可能不同。
 
-包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.9`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
+包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.10`。package.json 自动声明 Newtonsoft.Json 与 Scriptable Build Pipeline 依赖。版本变更见 [更新日志](../CHANGELOG.md)。
 
 先在目标 Unity 的 Package Manager 安装兼容版本的以下包，再导入框架：
 
 - Unity UI：com.unity.ugui。
 - TextMesh Pro：com.unity.textmeshpro。
+
+Input System 是可选集成。仅启用新版输入时安装 `com.unity.inputsystem`，框架会自动适配 [指针事件](Runtime/InputManager.md) 和默认 UI Root。Old 和 Both 保留旧版输入，无需改动业务程序集。
 
 URP 是可选集成。安装 `com.unity.render-pipelines.universal` 后 Unity 自动编译 `EasyFramework.URP`，无需手动设置编译符号或修改业务 asmdef。当前使用 URP 管线时，UI Camera 模式会在 UI Root 创建时将 UI 摄像机加入主摄像机的堆栈；请先创建带 `MainCamera` 标签的 Base Camera，并使用支持堆栈的 Renderer。详见 [WindowManager](Runtime/WindowManager.md)。
 

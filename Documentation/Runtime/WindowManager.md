@@ -13,6 +13,10 @@ await F.WindowManager.OpenAsync<HelloWorldWindow1>();
 
 UI Root、各个 `UILayer` 和窗口资源也必须已经配置。`UILayer` 当前包含 `HUD`、`Popup`、`Notice`、`Higher`、`Loading` 和组合值 `All`。
 
+## UI 输入模块
+
+Old 和 Both 沿用默认的 StandaloneInputModule。仅启用新版输入时，[Input System 适配程序集](../../EasyFramework.InputSystem/Runtime/InputSystemInstaller.cs) 会在 UI Root 初始化时停用标准 StandaloneInputModule，并复用或添加 InputSystemUIInputModule。已启用的自定义模块和已有 Actions 会保留。自定义 UI Root 应自行配置一个兼容的输入模块，场景中其他 EventSystem 仍会在 UI Root 创建时停用。
+
 ## URP 摄像机
 
 安装 Universal RP 后，Unity 自动编译 `EasyFramework.URP`。当当前渲染管线为 URP、UI 渲染模式为 `UICamera` 时，创建 UI Root 会将 UI 摄像机设为 Overlay，并加入 `Camera.main` 的堆栈；无需手动设置编译符号或在业务程序集引用 `EasyFramework.URP`。主摄像机需要在 UI Root 创建前存在，使用 `MainCamera` 标签，并配置为支持摄像机堆栈的 Base Camera。该配置只在创建时执行，运行时更换主摄像机时需自行维护堆栈。`Overlay` 模式或当前使用非 URP 管线时不会配置摄像机堆栈。

@@ -18,7 +18,10 @@ namespace EasyFramework.Profiler
         private Texture2D _btnTexture;
         
         private Vector2 _scrollPos;
-        private Vector2 _touchPos;
+        private ProfilerPointer _pointer;
+        private IInputManager _input;
+        private static Rect CloseRect => new(Screen.width - 200, 50, 130, 50);
+        private static Rect ClearRect => new(Screen.width - 350, 50, 130, 50);
         private float _scrollStartY;
         
         private readonly Stack<Message> _logStack = new();
@@ -54,18 +57,21 @@ namespace EasyFramework.Profiler
                 alignment = TextAnchor.MiddleCenter,
                 normal = { background = _btnTexture, textColor = Color.white }
             };
-            
-            F.InputManager.OnInputEvent += OnInputAction;
         }
 
         private void OnEnable() => UpdateInputBlocker();
 
-        private void OnDisable() => SetInputBlocked(false);
-
-        void OnDestroy()
+        private void OnDisable()
         {
+            StopListening();
             SetInputBlocked(false);
-            F.InputManager.OnInputEvent -= OnInputAction;
+        }
+
+        private void StopListening()
+        {
+            if (_input != null) _input.OnInputEvent -= OnInputAction;
+            _input = null;
+            _pointer = default;
         }
 
         private void OnGUI()
@@ -84,10 +90,8 @@ namespace EasyFramework.Profiler
             GUI.Label(new Rect(0, 0, Screen.width, labelHeight), _labelContent, _labelStyle);
             GUI.EndScrollView();
 
-            if (GUI.Button(new Rect(Screen.width - 200, 50, 130, 50), "Close", _buttonStyle))
-                OnCloseLog();
-            if (GUI.Button(new Rect(Screen.width - 350, 50, 130, 50), $"Clear({_logStack.Count})", _buttonStyle))
-                OnClearLog();
+            GUI.Label(CloseRect, "Close", _buttonStyle);
+            GUI.Label(ClearRect, $"Clear({_logStack.Count})", _buttonStyle);
         }
 
         private void OnClearLog()
@@ -115,29 +119,41 @@ namespace EasyFramework.Profiler
             }
         }
 
-        private void UpdateInputBlocker() => SetInputBlocked(_logStack.Count > 0 && isActiveAndEnabled);
+        private void UpdateInputBlocker()
+        {
+            bool visible = _logStack.Count > 0 && isActiveAndEnabled;
+            if (visible && _input == null)
+            {
+                _input = F.InputManager;
+                _input.OnInputEvent += OnInputAction;
+            }
+            else if (!visible) StopListening();
+            SetInputBlocked(visible);
+        }
 
         private void SetInputBlocked(bool blocked)
         {
             if (ProfilerManager.HasInstance()) ProfilerManager.Instance.SetInputBlocked(this, blocked);
         }
 
-        private void OnInputAction(EInputType type, int value, Vector2 pos)
+        private void OnInputAction(EInputType type, int id, Vector2 position)
         {
+            if (!_pointer.Track(type, id, position)) return;
             switch (type)
             {
                 case EInputType.Down:
-                    _touchPos = pos;
                     _scrollStartY = _scrollPos.y;
                     break;
                 case EInputType.Hover:
-                    _scrollPos.y = _scrollStartY + (pos - _touchPos).y * 3;
+                    _scrollPos.y = _scrollStartY + (_pointer.Start.y - _pointer.Position.y) * 3;
                     break;
-                default:
+                case EInputType.Up:
+                    if (_pointer.Clicked(CloseRect)) OnCloseLog();
+                    else if (_pointer.Clicked(ClearRect)) OnClearLog();
                     break;
             }
         }
-        
+
         private readonly struct Message
         {
             public readonly string Condition;

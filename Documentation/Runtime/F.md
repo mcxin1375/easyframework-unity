@@ -58,7 +58,7 @@ public sealed class GameScene : Scene<GameScene>
 | `F.SpriteLoader` | SpriteAtlas 与 Sprite | [SpriteLoader](SpriteLoader.md) |
 | `F.ShaderLoader` | Shader 资源 | [ShaderLoader](ShaderLoader.md) |
 | `F.SceneLoader` | 场景管理 | [SceneLoader](SceneLoader.md) |
-| `F.InputManager` | 旧版 Unity Input 输入事件 | [InputManager](InputManager.md) |
+| `F.InputManager` | 鼠标和触摸事件，自动适配新旧输入系统 | [InputManager](InputManager.md) |
 | `F.PoolManager` | GameObject 对象池 | [PoolManager](PoolManager.md) |
 | `F.AudioPlayer` | 音效、音乐与频道 | [AudioPlayer](AudioPlayer.md) |
 

@@ -1,6 +1,6 @@
 # EasyFramework for Unity
 
-EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.9`。
+EasyFramework 是面向 Unity 的模块化 C# 框架，围绕异步任务、业务流程、资源与 UI，提供从游戏运行到构建发布的一套开发工具。UPM 包名为 `cn.mengchengxin.easyframework`，当前版本为 `1.0.10`。
 
 [核心能力](#核心能力) · [快速开始](#快速开始) · [文档索引](#文档索引) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
@@ -43,6 +43,7 @@ PlayerBuilder 只构建 Player；需要生成资源时先运行 AssetBuilder，�
 - **Scene**：用进入、退出、激活和帧分发组织业务流程，支持组件与参数传递。
 - **Window**：按类型管理窗口，支持分层、同步或异步打开、带参和生命周期回调；可结合 Roslyn 生成器辅助 UI 绑定。
 - **常用模块**：事件、FSM、场景、输入、音频、对象池、Sprite 与 Shader。
+- **[InputManager](Documentation/Runtime/InputManager.md)** 自动适配 Unity 新旧输入系统，默认 UI Root 和 Profiler 共用项目的输入配置。
 - **Profiler**：独立程序集，提供性能与错误面板和 Shader 错误通知。
 - **HybridCLR**：提供可选集成与构建入口，完整热更新流程需要项目配置和验证。
 - **URP**：可选程序集，在 URP 下自动配置 UI 摄像机叠加。

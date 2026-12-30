@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace EasyFramework.Samples.Modules
 {
-    // 启用 Input Manager（Old）或 Both，在 Unity 主线程 await SubscribeAsync()，业务结束时 Dispose()。
-    // 鼠标索引 1001～1003，触摸索引 fingerId+1；await 期间 Dispose 后不会迟到订阅。
+    // Old、Both 和新版 Input System 均可使用。在 Unity 主线程 await SubscribeAsync()，业务结束时 Dispose()。
+    // 鼠标索引 1001～1003，触摸 ID 在一次接触期间稳定。await 期间 Dispose 后不会迟到订阅。
     public sealed class InputExample : IDisposable
     {
         private bool _subscribed;

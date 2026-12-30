@@ -1,32 +1,38 @@
 # 更新日志
 
-## [未发布]
+## [1.0.10] - 2026-12-30
 
 ### 新增
 
-- [快速开始](Documentation/GettingStarted.md#一次完整调用) 提供初始化、预览资源、进入场景、带参窗口、等待结果与退出清理的可编译示例。运行时管理器接口补充失败、等待、参数应用和释放约定。
-- RuntimeWindow 增加资源引用和版本切换状态，CIBuilder 增加执行步骤预览。配套仓库提供独立副本的命令行验证脚本。
+- [InputManager](Documentation/Runtime/InputManager.md) 支持 Unity Input System。仅启用新版输入时，框架自动加载可选程序集 `EasyFramework.InputSystem`，默认 UI Root 使用 `InputSystemUIInputModule`。Old 和 Both 继续使用旧版，项目无需增加包依赖或修改订阅代码。
+- [Profiler](Documentation/Runtime/Profiler.md) 的标题、日志拖动、关闭和清空操作统一使用框架指针事件。错误面板仅在有日志且启用时监听，拖动和其他触点不会误触按钮。
+- [SSHUploader](Documentation/Editor/SSHUploader.md) 支持只添加、添加并覆盖、镜像三种同步模式。`SyncMode` 默认为 `1`（添加并覆盖）。选择 `2` 时会删除目录映射内远端多余的文件，请使用专用目录。
+- RuntimeWindow 增加资源引用和版本切换状态，CIBuilder 增加执行步骤预览。[快速开始](Documentation/GettingStarted.md#一次完整调用) 增加初始化、资源预览、业务场景、带参窗口、结果等待和退出清理的完整示例。
 
-### 变更
+### 运行时变更与修复
 
-- SVCCollector 的 Shader 变体裁剪在新建设置时默认关闭，已有项目保存的配置保持不变。
-- `FBehaviour` 的销毁日志直接使用宿主名称，避免重复添加方括号。
+- 输入采集随首个订阅启动，最后一个订阅解除时释放。新版保留快速点击与多点触摸各自的按下和抬起，按输入更新顺序在框架 Update 中派发。旧版触摸使用 `GetTouch`，无触摸时按鼠标设备可用性采集。
+- `F.InitializeAsync()` 的并发调用共享本轮执行和原始异常，失败后可重试。业务 Scene 进入失败会向等待者传播异常，已入栈的实例不会自动回滚。`FlowMachine` 仍记录回调错误，请通过 `IsEnter<T>()` 确认状态。详见 [SceneManager](Documentation/Runtime/SceneManager.md#异常与迁移)。
+- Unity 场景加载失败向调用方抛出异常，显式卸载失败保留场景登记。修复缺包时持续等待、异步批量资源类型转换错误、预热缺失资源空引用及下载未结束时请求提前回池的问题。
+- DLC 仅在 HotUpdate 模式下执行远端更新。切换清单前需释放旧请求，切换失败保留原索引和文件。驻留 Bundle 跳过重复下载和文件校验。HybridCLR 启动时检查元数据加载结果。
+- 窗口等待结果按实例隔离，关闭或销毁时取消未完成的等待。无参复用清空自动生成的参数字段，保留自定义默认设置。修复关闭后的窗口再次显示及刷新异常误销毁其他窗口的问题。滚动列表复用已有布局。
+- 修复 FSM 状态特性串用、销毁后监听残留、计时器替换回调被误删、任务回池残留引用及暂停时网络重试停滞的问题。已释放的任务队列拒绝新任务，对象池在执行回收回调前检查重复归还。
+- 编辑器关闭 Domain Reload 后，连续进入 Play 会重置框架宿主、事件、Unity 对象池和任务调度。AudioPlayer 优先使用场景中已有的有效监听器。关闭日志时跳过对象格式化，`FBehaviour` 销毁日志移除重复方括号。
 
-- `F.InitializeAsync` 并发调用共享本次初始化的原始异常。场景加载失败现在抛出异常，显式卸载失败会保留原场景登记。`FlowMachine` 仍会记录回调错误，业务通过 `IsEnter<T>()` 确认切换。
-- DLC 远端更新仅用于 HotUpdate 模式。不同清单需要在首次加载资源前或释放旧请求后切换，切换失败保留旧索引与文件。HybridCLR 启动会检查元数据结果。
-- 窗口等待源按实例隔离。直接调用旧 `WindowAwaiter<T>` 静态方法的代码请迁移到 `IWindowAwaiter<T>` 实例接口，关闭时未完成的等待会取消。无参复用会清空自动生成的参数字段，已有自定义默认设置仍生效。请同步更新生成器 DLL。
-- `UIScrollRectList` 删除未消费的 OnItemPress、GetItemSizeDelegate 和 GetItemPositionDelegate，动态布局由 UIScrollRectBehaviour 配置。移除已停用的解压配置 unzipParallel 和整段注释的旧实现。
-- AudioPlayer 优先使用场景已有的有效监听器。禁用日志不再格式化对象，触摸改用 GetTouch，滚动时复用已有布局，驻留 Bundle 跳过重复下载与文件校验。
-- AssetImporter 会检查目录重叠并保留已有元文件。Excel 导表遇损坏工作簿会在写出前失败。CI 会跳过 AssetBuilder 已包含的独立 AB 和 DLC 步骤，AB 构建拒绝与 DLC 资源键冲突的 AppendHashToAssetBundleName。升级后请使用 Install Tools~ 更新工程内的工具副本。
+### 构建、工具与验证
 
-### 修复
+- [PlayerBuilder](Documentation/Editor/PlayerBuilder.md) 支持按平台重写发布方法，由处理器返回 `BuildReport`，再分发报告事件。输出目录和发布扩展按当前平台与配置刷新。CI 跳过 AssetBuilder 已包含的 AB 和 DLC 步骤，AB 构建拒绝与 DLC 资源键冲突的 `AppendHashToAssetBundleName`。
+- SVCCollector 新建设置默认关闭 Shader 变体裁剪，保留已有项目的设置。构建异常后重置裁剪状态。
+- AssetImporter 检查目录重叠并保留已有 `.meta`，修复关闭差异删除后仍清理目标目录、按 MD5 首次复制失败的问题。FTP 和 SFTP 镜像同步统一解析相对路径，阻止越界清理。
+- Excel 导表遇损坏工作簿时在写出前失败。Roslyn 生成器修复同名类型、混合声明和窗口等待返回类型问题，更新包内工具和 Samples。
+- 补充运行时接口使用与释放说明，以及输入、窗口、场景、资源、任务和编辑器连续运行的回归测试。[配套仓库](https://github.com/mcxin1375/easyframework-projects) 同步更新示例启动与生成代码，增加 Excel、SSH、Roslyn 测试及独立工程副本验证脚本 `Test-EasyFramework.ps1`。
 
-- 修复资源导入关闭差异删除时仍清理目标目录、镜像上传对相对路径误删，以及按 MD5 首次复制失败。
-- 修复 Samples 和生成代码编译问题，处理同名类型、混合声明和窗口等待返回类型。
-- 修复异步批量资源类型转换、下载未结束请求提前回池、场景缺包一直等待、预热缺失资源空引用，以及窗口关闭后重新显示或被其他刷新异常误销毁。
-- 修复 FSM 状态特性串用、销毁后监听残留、计时器回调替换误删、任务回池残留引用和暂停时网络重试停滞。释放后的任务队列拒绝新任务。
-- 修复编辑器关闭 Domain Reload 后连续进入 Play 的宿主和任务调度，构建异常后重置 Shader 裁剪状态。平台输出目录和发布扩展缓存按当前目标与配置解析。
-- 业务 Scene 进入期间发生异常时，`F.SceneManager.EnterAsync` 现在向等待它的调用方传播原始异常，不再将请求标记为成功；失败不会自动回滚场景列表，详见 [SceneManager](Documentation/Runtime/SceneManager.md#异常与迁移)。
+### 升级提示
+
+- 直接调用 `WindowAwaiter<T>` 静态方法的代码，请迁移到窗口实例的 `IWindowAwaiter<T>.WaitResultAsync()` 和 `TrySetResult()`，并处理窗口关闭时的取消。请同步更新 Roslyn 生成器 DLL。详见 [WindowManager](Documentation/Runtime/WindowManager.md)。
+- 自定义发布扩展请将 `IPlayerBuilderOptions` 和 `PlayerBuilderOptions` 分别迁移到 `IPlayerBuilderHandler` 和 `PlayerBuilderHandler`。按需重写平台方法或实现 `Build` 返回构建报告。
+- `UIScrollRectList` 移除未使用的 `OnItemPress`、`GetItemSizeDelegate` 和 `GetItemPositionDelegate`，动态布局改由 `UIScrollRectBehaviour` 配置。清理停用的 `unzipParallel` 配置及已注释的旧实现。
+- 更新 UPM 包后，通过 `EasyFramework > Editor > Install Tools~` 更新工程内的 Excel 与 SSH 工具副本。
 
 ## [1.0.9] - 2026-12-11
 
@@ -38,8 +44,6 @@
 
 ### 变更
 
-- PlayerBuilder 将 `IPlayerBuilderOptions` 和默认实现 `PlayerBuilderOptions` 分别重命名为 `IPlayerBuilderHandler` 和 `PlayerBuilderHandler`；默认实现扩展原构建逻辑以执行发布并返回 `BuildReport`，PlayerBuilder 负责分发报告事件。
-- `PlayerBuilderHandler` 按 Build Target 分派到可重写的平台发布方法，保留默认的 Unity 构建实现。
 - 业务 Scene 的进入和退出按实例顺序推进；尚未开始的同实例请求只保留最新请求，被覆盖的任务会取消。`ExitAllAsync` 快照已创建实例并等待本批退出请求。
 - 窗口底层异步入口调整为 `IWindow.PreLoadAsync`，只创建和初始化窗口；`F.WindowManager.OpenAsync` 在预加载完成后设置参数并打开窗口，重叠请求不会修改正在打开窗口的参数。
 - Excel 工具根据 `OutputDataType` 生成 `.json` 或 `.bytes`，默认数据文件名不带后缀；命令行和 Unity 导入器只覆盖本次生成的文件，保留其他文件与 `.meta`。

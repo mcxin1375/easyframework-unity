@@ -49,6 +49,9 @@ namespace EasyFramework.Profiler
         private ProfilerMetricHistory _vertexHistory;
 
         private bool _drawDetails;
+        private IInputManager _input;
+        private ProfilerPointer _pointer;
+        private static Rect HeaderRect => new(0, 0, Screen.width, 30);
         private Texture2D _bgTexture;
         
         private ProfilerSettings Settings => ProfilerSettings.Instance;
@@ -85,6 +88,8 @@ namespace EasyFramework.Profiler
         private void OnEnable()
         {
             UpdateInputBlocker();
+            _input = F.InputManager;
+            _input.OnInputEvent += OnInputAction;
             if (_drawDetails) CreateDetailHistories();
             ProfilerRecorderEx?.SetDetailedEnabled(_drawDetails);
             RenderPipelineManager.endContextRendering += OnContextRendered;
@@ -93,6 +98,9 @@ namespace EasyFramework.Profiler
 
         private void OnDisable()
         {
+            if (_input != null) _input.OnInputEvent -= OnInputAction;
+            _input = null;
+            _pointer = default;
             RenderPipelineManager.endContextRendering -= OnContextRendered;
             Camera.onPostRender -= OnCameraRendered;
             SetInputBlocked(false);
@@ -270,12 +278,16 @@ namespace EasyFramework.Profiler
             if (ProfilerManager.HasInstance()) ProfilerManager.Instance.SetInputBlocked(this, blocked);
         }
         
+        private void OnInputAction(EInputType type, int id, Vector2 position)
+        {
+            if (!_pointer.Track(type, id, position)) return;
+            if (type == EInputType.Up && _pointer.Clicked(HeaderRect))
+                SetDetailsVisible(!_drawDetails);
+        }
+
         void OnGUI()
         {
-            if (GUI.Button(new Rect(0, 0, Screen.width, 30), _headerStr, _headerStyle))
-            {
-                SetDetailsVisible(!_drawDetails);
-            }
+            GUI.Label(HeaderRect, _headerStr, _headerStyle);
 
             if (_drawDetails)
             {

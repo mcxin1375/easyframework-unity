@@ -18,88 +18,66 @@ namespace EasyFramework
 
     public class InputManager : Singleton<InputManager>, IInputManager, IFrameworkTick
     {
-        public event Action<EInputType, int, Vector2> OnInputEvent;
+        // 可选程序集在启动时覆盖工厂。每轮 Play 仅重置实例，避免依赖注册回调的执行顺序。
+        internal static Func<Action<EInputType, int, Vector2>, IInputProvider> CreateInputSystemProvider;
+        internal IInputProvider Provider { get; private set; }
+        private Action<EInputType, int, Vector2> _listeners;
+        private FBehaviour _host;
+        private bool _warned;
 
-        protected override void OnCreate()
+        public event Action<EInputType, int, Vector2> OnInputEvent
         {
-            base.OnCreate();
-            
-            FBehaviour.Instance.Add(this);
-        }
-
-        void IFrameworkTick.OnUpdate()
-        {
-            switch (Application.platform)
+            add
             {
-                case RuntimePlatform.OSXEditor:
-                case RuntimePlatform.OSXPlayer:
-                case RuntimePlatform.WindowsEditor:
-                case RuntimePlatform.WindowsPlayer:
-                    UpdateTouch();
-                    if (Input.touchCount == 0)
-                        UpdateMouse();
-                    break;
-                default:
-                    UpdateTouch();
-                    break;
+                if (value == null) return;
+                _listeners += value;
+                if (Provider != null) return;
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+                Provider = new LegacyInputProvider(Dispatch);
+#elif ENABLE_INPUT_SYSTEM
+                Provider = CreateInputSystemProvider?.Invoke(Dispatch);
+#endif
+                if (Provider == null)
+                {
+                    if (!_warned)
+                        FDebug.LogWarning("未找到可用的输入实现，请检查 Active Input Handling 和 com.unity.inputsystem。");
+                    _warned = true;
+                    return;
+                }
+
+                _host = FBehaviour.Instance;
+                _host.Add(this);
+            }
+            remove
+            {
+                _listeners -= value;
+                if (_listeners == null) Stop();
             }
         }
 
-        void IFrameworkTick.OnLateUpdate()
+        private void Stop()
         {
+            if (_host != null) _host.Remove(this);
+            _host = null;
+            Provider?.Dispose();
+            Provider = null;
         }
 
-        void IFrameworkTick.OnDestroy()
+        protected override void OnDestroy()
         {
-            
+            _listeners = null;
+            Stop();
         }
 
-        private void UpdateMouse()
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                int fingerId = i + 1000;
-                if (Input.GetMouseButtonDown(i))
-                {
-                    Dispatch(EInputType.Down, fingerId, Input.mousePosition);
-                }
-                else if (Input.GetMouseButton(i))
-                {
-                    Dispatch(EInputType.Hover, fingerId, Input.mousePosition);
-                }
-                else if (Input.GetMouseButtonUp(i))
-                {
-                    Dispatch(EInputType.Up, fingerId, Input.mousePosition);
-                }
-            }
-        }
+        void IFrameworkTick.OnUpdate() => Provider?.Update();
+        void IFrameworkTick.OnLateUpdate() { }
+        void IFrameworkTick.OnDestroy() => OnDestroy();
 
-        private void UpdateTouch()
+        private void Dispatch(EInputType type, int pointerId, Vector2 position)
         {
-            int count = Input.touchCount;
-            for (int i = 0; i < count; i++)
-            {
-                var touch = Input.GetTouch(i);
-                switch (touch.phase)
-                {
-                    case TouchPhase.Began:
-                        Dispatch(EInputType.Down, touch.fingerId, touch.position);
-                        break;
-                    case TouchPhase.Stationary:
-                    case TouchPhase.Moved:
-                        Dispatch(EInputType.Hover, touch.fingerId, touch.position);
-                        break;
-                    case TouchPhase.Ended:
-                    case TouchPhase.Canceled:
-                        Dispatch(EInputType.Up, touch.fingerId, touch.position);
-                        break;
-                }
-            }
-        }
-
-        private void Dispatch(EInputType type, int fingerId, Vector2 position)
-        {
-            OnInputEvent?.Invoke(type, fingerId + 1, position);
+            try { _listeners?.Invoke(type, pointerId, position); }
+            catch (Exception error) { FDebug.LogException(error); }
         }
     }
 }

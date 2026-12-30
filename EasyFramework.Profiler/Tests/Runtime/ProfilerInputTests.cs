@@ -320,6 +320,58 @@ namespace EasyFramework.Tests
             AssertInput(true);
         }
 
+        [Test]
+        public void Header_OnlySamePointerTapTogglesDetails()
+        {
+            var profiler = Create<ProfilerGUIBehaviour>();
+            var top = new Vector2(25, Screen.height - 10);
+            Dispatch(EInputType.Down, 1001, top);
+            Dispatch(EInputType.Up, 1, top);
+            AssertBlocked(false);
+            Dispatch(EInputType.Hover, 1001, top - Vector2.up * 50);
+            Dispatch(EInputType.Up, 1001, top);
+            AssertBlocked(false);
+            Tap(top);
+            AssertBlocked(true);
+            Tap(top);
+            AssertBlocked(false);
+            profiler.enabled = false;
+            Tap(top);
+            profiler.enabled = true;
+            AssertBlocked(false);
+        }
+
+        [Test]
+        public void Errors_TapsCloseOneOrClearAllAndDragDoesNotClick()
+        {
+            var errors = Create<ErrorGUIBehaviour>();
+            var close = new Vector2(Screen.width - 120, Screen.height - 75);
+            var clear = new Vector2(Screen.width - 270, Screen.height - 75);
+            errors.AddLog("first", "stack", LogType.Error);
+            errors.AddLog("second", "stack", LogType.Error);
+            Dispatch(EInputType.Down, 1, clear);
+            Dispatch(EInputType.Hover, 1, clear + Vector2.up * 50);
+            Dispatch(EInputType.Up, 1, clear);
+            AssertBlocked(true);
+            Tap(close);
+            AssertBlocked(true);
+            Tap(close);
+            AssertBlocked(false);
+            errors.AddLog("again", "stack", LogType.Exception);
+            errors.AddLog("another", "stack", LogType.Exception);
+            Tap(clear);
+            AssertBlocked(false);
+        }
+
+        private static void Tap(Vector2 position)
+        {
+            Dispatch(EInputType.Down, 1, position);
+            Dispatch(EInputType.Up, 1, position);
+        }
+
+        private static void Dispatch(EInputType type, int id, Vector2 position)
+            => Invoke(F.InputManager, "Dispatch", type, id, position);
+
         private GameObject AssertBlocked(bool expected)
         {
             var target = Raycast(-1).gameObject;

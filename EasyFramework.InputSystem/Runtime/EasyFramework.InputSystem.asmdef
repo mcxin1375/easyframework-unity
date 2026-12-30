@@ -1,0 +1,19 @@
+{
+    "name": "EasyFramework.InputSystem",
+    "references": [
+        "GUID:73325a7e2bce08341b61ab53f0f987ac",
+        "GUID:75469ad4d38634e559750d17036d5f7c"
+    ],
+    "defineConstraints": [
+        "EASYFRAMEWORK_INPUT_SYSTEM_PRESENT",
+        "ENABLE_INPUT_SYSTEM",
+        "!ENABLE_LEGACY_INPUT_MANAGER"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "EASYFRAMEWORK_INPUT_SYSTEM_PRESENT"
+        }
+    ]
+}

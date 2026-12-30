@@ -20,7 +20,7 @@
 | [SceneExample.cs](../Samples~/Runtime/SceneExample.cs) | 场景同步 / 异步加载、卸载、进度与状态查询、激活和根对象查询 |
 | [SpriteExample.cs](../Samples~/Runtime/SpriteExample.cs) | 按名或指定图集获取 Sprite、图集加载、引用清理与指定 / 全局释放 |
 | [ShaderExample.cs](../Samples~/Runtime/ShaderExample.cs) | Shader 资源同步 / 异步加载和按名查询 |
-| [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 旧输入事件订阅与解绑 |
+| [InputExample.cs](../Samples~/Runtime/InputExample.cs) | 鼠标和触摸事件订阅与解绑，兼容新旧输入系统 |
 | [HttpExample.cs](../Samples~/Runtime/HttpExample.cs) | 使用 ETask 的 UnityWebRequest 适配器读取文本和下载文件。GET 失败返回 null，下载失败或取消返回 false，进度按请求索引累计字节 |
 | [DlcExample.cs](../Samples~/Runtime/DlcExample.cs) | 配置后的 DLC 更新与文件查询 |
 | [HybridClrExample.cs](../Samples~/Runtime/HybridClrExample.cs) | 条件编译的 `FHybridCLR.Manager` 入口，引用 `EasyFramework.HybridCLR` |

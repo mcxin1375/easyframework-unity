@@ -46,6 +46,10 @@ public static class ProfilerExample
 
 多摄像机检测功能已移除：`MultipleCameraDebugBehaviour` 组件、`ProfilerManager.MultipleCameraDebugBehaviour` 属性和 `ProfilerSettings.multipleCameraDebugBehaviour` 字段不再提供，原有代码中的相关调用需要删除；已保存的旧设置字段不再生效。
 
+## 指针交互
+
+面板使用 IMGUI 绘制，通过 [F.InputManager](InputManager.md) 处理点击和拖动。性能面板启用期间监听标题点击，错误面板仅在有日志且面板启用时监听。点击需由同一触点或鼠标左键在同一按钮区域按下并释放，拖动超过 10 像素会取消该次点击。关闭面板会解除监听。
+
 ## 输入遮罩
 
 性能详情展开或错误面板存在待显示日志时，Profiler 内部共用一个全屏透明 UGUI 射线遮罩，阻止新的鼠标、触摸点击穿透到下层 UI。`ProfilerSettings.blockUIInput` 默认开启，也可通过 `FProfiler.Manager.BlockUIInput` 修改；关闭后遮罩停止拦截，重新开启时按当前面板状态恢复。普通 `ProfilerInputBlocker` 组件由 Manager 按需添加，缓存 Canvas 和全屏透明 Image，只切换 Image 的 `raycastTarget`，不反复创建销毁。折叠详情、关闭最后一条错误、Clear、禁用或销毁面板时只移除自身的遮罩持有；另一面板仍显示时继续拦截。

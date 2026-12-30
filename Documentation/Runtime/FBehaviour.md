@@ -4,7 +4,7 @@
 
 ## 帧循环
 
-宿主通过 `Add(IFrameworkTick)` 和 `Remove(IFrameworkTick)` 管理订阅者。Update 刷新注册列表并调用 OnUpdate，LateUpdate 调用 OnLateUpdate。SceneManager、WindowManager、InputManager 等模块在自身创建时注册。WindowManager 直接承担窗口更新和超时销毁，不再依赖独立的 UIWindowBehaviour 组件。
+宿主通过 `Add(IFrameworkTick)` 和 `Remove(IFrameworkTick)` 管理订阅者。Update 刷新注册列表并调用 OnUpdate，LateUpdate 调用 OnLateUpdate。SceneManager、WindowManager 在创建时注册。InputManager 在首次订阅时注册，最后一次解绑时移除。WindowManager 直接承担窗口更新和超时销毁，不再依赖独立的 UIWindowBehaviour 组件。
 
 ```csharp
 using EasyFramework;
